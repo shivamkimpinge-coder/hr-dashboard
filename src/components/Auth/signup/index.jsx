@@ -1,6 +1,8 @@
+import AuthBrand from '../AuthBrand'
 import { useForm } from 'react-hook-form'
 import { Link } from 'react-router-dom'
 import toast from 'react-hot-toast'
+import { isValidPhoneNumber } from 'react-phone-number-input'
 import CommonForm from '../../../utils/Form/commonform'
 import useApi from '../../../hooks/useApi'
 
@@ -12,19 +14,20 @@ function Signup({ onSignupSuccess }) {
   const {
     register,
     handleSubmit,
+    control,
     formState: { errors },
   } = useForm({
     mode: 'onTouched',
-    defaultValues: { name: '', email: '', password: '', companyCode: '' },
+    defaultValues: { name: '', email: '', phone: '', password: '', companyCode: '' },
   })
 
-  // Only these four fields are ever sent — no companyId, no role, no status.
-  // The backend looks up the company from companyCode and always forces
-  // role: "Employee", status: "Pending" itself; nothing here can change that.
-  const onSubmit = async ({ name, email, password, companyCode }) => {
+  // Only these fields are ever sent — no companyId, no role, no status. The
+  // backend looks up the company from companyCode and always forces
+  // role: "Employee", status: "Active" itself; nothing here can change that.
+  const onSubmit = async ({ name, email, phone, password, companyCode }) => {
     try {
-      const data = await registerUser({ name, email, password, companyCode })
-      onSignupSuccess?.(data?.message)
+      const data = await registerUser({ name, email, phone, password, companyCode })
+      onSignupSuccess?.(data?.message, email, phone)
     } catch (err) {
       toast.error(err.message || 'Registration failed.')
     }
@@ -33,6 +36,7 @@ function Signup({ onSignupSuccess }) {
   return (
     <div className="auth-page auth-page--dark">
       <div className="auth-card">
+        <AuthBrand />
         <p className="eyebrow">HR Office</p>
         <h1>Create Your Account</h1>
         <p>Join your company&apos;s workspace.</p>
@@ -41,6 +45,7 @@ function Signup({ onSignupSuccess }) {
           formClassName="auth-form"
           fieldClassName="auth-field"
           register={register}
+          control={control}
           errors={errors}
           fields={[
             {
@@ -60,6 +65,15 @@ function Signup({ onSignupSuccess }) {
               rules: {
                 required: 'Email is required',
                 pattern: { value: EMAIL_PATTERN, message: 'Please enter a valid email address' },
+              },
+            },
+            {
+              name: 'phone',
+              label: 'Phone Number',
+              id: 'signup-phone',
+              type: 'phone',
+              rules: {
+                validate: (value) => (value ? isValidPhoneNumber(value) || 'Please enter a valid phone number' : true),
               },
             },
             {
@@ -88,7 +102,7 @@ function Signup({ onSignupSuccess }) {
           <p className="form-hint">Please enter the company code provided by your company Admin or HR.</p>
 
           <button type="submit" className="auth-submit-btn" disabled={loading}>
-            {loading ? 'Submitting...' : 'Request to Join'}
+            {loading ? 'Submitting...' : 'Create Account'}
           </button>
         </CommonForm>
 

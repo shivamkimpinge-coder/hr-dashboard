@@ -225,7 +225,8 @@ async function request(
 
 async function requestWithFile(
   path,
-  formData
+  formData,
+  method = 'PUT'
 ) {
   const headers = {}
 
@@ -241,7 +242,7 @@ async function requestWithFile(
     response = await fetch(
       `${API_BASE_URL}${path}`,
       {
-        method: 'PUT',
+        method,
         headers,
         body: formData,
       }
@@ -273,6 +274,40 @@ async function requestWithFile(
   }
 
   return data
+}
+
+// ============================================================
+// FILE DOWNLOAD REQUEST (authenticated; saves the response as a file)
+// ============================================================
+
+async function downloadFile(path, fallbackName) {
+  const token = getToken()
+  let response
+
+  try {
+    response = await fetch(`${API_BASE_URL}${path}`, {
+      headers: token ? { Authorization: `Bearer ${token}` } : {},
+    })
+  } catch {
+    throw new Error('Unable to reach the server. Please make sure the backend is running.')
+  }
+
+  if (!response.ok) {
+    const data = await response.json().catch(() => ({}))
+    handleDeadSession(response.status, data)
+    const error = new Error(data.message || 'Download failed. Please try again.')
+    error.status = response.status
+    throw error
+  }
+
+  const disposition = response.headers.get('content-disposition') || ''
+  const match = /filename="?([^";]+)"?/i.exec(disposition)
+  const url = URL.createObjectURL(await response.blob())
+  const link = Object.assign(document.createElement('a'), { href: url, download: match?.[1] || fallbackName })
+  document.body.appendChild(link)
+  link.click()
+  link.remove()
+  URL.revokeObjectURL(url)
 }
 
 // ============================================================
@@ -340,6 +375,17 @@ export default function useApi() {
     [run]
   )
 
+  const completeSignupVerification = useCallback(
+    (payload) =>
+      run(() =>
+        request('/auth/complete-signup-verification', {
+          method: 'POST',
+          body: payload,
+        })
+      ),
+    [run]
+  )
+
   const login = useCallback(
     (payload) =>
       run(() =>
@@ -373,10 +419,44 @@ export default function useApi() {
     [run]
   )
 
+  const sendOtp = useCallback(
+    (payload) =>
+      run(() =>
+        request('/otp/send', {
+          method: 'POST',
+          body: payload,
+        })
+      ),
+    [run]
+  )
+
+  const verifyOtp = useCallback(
+    (payload) =>
+      run(() =>
+        request('/otp/verify', {
+          method: 'POST',
+          body: payload,
+        })
+      ),
+    [run]
+  )
+
   const getCurrentUser = useCallback(
     () =>
       run(() =>
         request('/auth/me')
+      ),
+    [run]
+  )
+
+  // Best-effort: clears the account's active session server-side so this
+  // token can't go on being accepted as "the" active session if it leaked.
+  // Local logout (clearSession) always proceeds regardless of this call's
+  // outcome — see App.jsx's handleLogout.
+  const logout = useCallback(
+    () =>
+      run(() =>
+        request('/auth/logout', { method: 'POST' })
       ),
     [run]
   )
@@ -455,49 +535,6 @@ export default function useApi() {
         request(`/employees/${id}`, {
           method: 'DELETE',
         })
-      ),
-    [run]
-  )
-
-  // ==========================================================
-  // APPROVALS
-  // ==========================================================
-
-  const listPendingApprovals =
-    useCallback(
-      () =>
-        run(() =>
-          request(
-            '/approvals/pending'
-          )
-        ),
-      [run]
-    )
-
-  const approveSignup = useCallback(
-    (id, payload = {}) =>
-      run(() =>
-        request(
-          `/approvals/${id}/approve`,
-          {
-            method: 'PATCH',
-            body: payload,
-          }
-        )
-      ),
-    [run]
-  )
-
-  const rejectSignup = useCallback(
-    (id, payload = {}) =>
-      run(() =>
-        request(
-          `/approvals/${id}/reject`,
-          {
-            method: 'PATCH',
-            body: payload,
-          }
-        )
       ),
     [run]
   )
@@ -1116,86 +1153,78 @@ const getCompanyDetail = useCallback(
   )
 
   // ==========================================================
-  // PERFORMANCE REVIEWS
+  // ASSET DAMAGE & RECOVERY
   // ==========================================================
 
-  const listReviews = useCallback(
+  const listAssetRecoveries = useCallback(
     (params = {}) => {
       const query = buildQuery(params)
-
-      return run(() =>
-        request(
-          `/performance-reviews${
-            query ? `?${query}` : ''
-          }`
-        )
-      )
+      return run(() => request(`/asset-recovery${query ? `?${query}` : ''}`))
     },
     [run]
   )
-
-  const getMyReviews = useCallback(
-    () =>
-      run(() =>
-        request(
-          '/performance-reviews/my'
-        )
-      ),
+  const getAssetSummary = useCallback(() => run(() => request('/asset-recovery/summary')), [run])
+  const listAssetTransactions = useCallback(
+    (params = {}) => {
+      const query = buildQuery(params)
+      return run(() => request(`/asset-recovery/transactions${query ? `?${query}` : ''}`))
+    },
     [run]
   )
-
-  const createReview = useCallback(
-    (payload) =>
-      run(() =>
-        request(
-          '/performance-reviews',
-          {
-            method: 'POST',
-            body: payload,
-          }
-        )
-      ),
+  const createAssetRecovery = useCallback(
+    (payload) => run(() => request('/asset-recovery', { method: 'POST', body: payload })),
     [run]
   )
-
-  const updateReview = useCallback(
-    (id, payload) =>
-      run(() =>
-        request(
-          `/performance-reviews/${id}`,
-          {
-            method: 'PUT',
-            body: payload,
-          }
-        )
-      ),
+  const updateAssetRecovery = useCallback(
+    (id, payload) => run(() => request(`/asset-recovery/${id}`, { method: 'PUT', body: payload })),
     [run]
   )
-
-  const acknowledgeReview =
-    useCallback(
-      (id) =>
-        run(() =>
-          request(
-            `/performance-reviews/${id}/acknowledge`,
-            {
-              method: 'PATCH',
-            }
-          )
-        ),
-      [run]
-    )
-
-  const deleteReview = useCallback(
-    (id) =>
-      run(() =>
-        request(
-          `/performance-reviews/${id}`,
-          {
-            method: 'DELETE',
-          }
-        )
-      ),
+  const approveAssetRecovery = useCallback(
+    (id, note) => run(() => request(`/asset-recovery/${id}/approve`, { method: 'PATCH', body: { note } })),
+    [run]
+  )
+  const rejectAssetRecovery = useCallback(
+    (id, note) => run(() => request(`/asset-recovery/${id}/reject`, { method: 'PATCH', body: { note } })),
+    [run]
+  )
+  const resolveAssetDispute = useCallback(
+    (id, outcome, note) => run(() => request(`/asset-recovery/${id}/dispute/resolve`, { method: 'PATCH', body: { outcome, note } })),
+    [run]
+  )
+  const refundAssetRecovery = useCallback(
+    (id) => run(() => request(`/asset-recovery/${id}/refund`, { method: 'POST' })),
+    [run]
+  )
+  const uploadAssetEvidence = useCallback(
+    (id, files) =>
+      run(() => {
+        const formData = new FormData()
+        files.forEach((file) => formData.append('files', file))
+        return requestWithFile(`/asset-recovery/${id}/evidence`, formData, 'POST')
+      }),
+    [run]
+  )
+  const downloadAssetEvidence = useCallback(
+    (id, fileId, name) => run(() => downloadFile(`/asset-recovery/${id}/evidence/${fileId}`, name || 'evidence')),
+    [run]
+  )
+  const listMyAssetRecoveries = useCallback(() => run(() => request('/asset-recovery/my')), [run])
+  const listMyAssetTransactions = useCallback(() => run(() => request('/asset-recovery/my/transactions')), [run])
+  const raiseAssetDispute = useCallback(
+    (id, reason) => run(() => request(`/asset-recovery/${id}/dispute`, { method: 'POST', body: { reason } })),
+    [run]
+  )
+  const startAssetCheckout = useCallback(
+    (id) => run(() => request(`/asset-recovery/${id}/checkout`, { method: 'POST' })),
+    [run]
+  )
+  // After returning from Stripe: the backend asks Stripe whether the session was paid.
+  const verifyAssetCheckout = useCallback(
+    (id) => run(() => request(`/asset-recovery/${id}/checkout/verify`, { method: 'POST' })),
+    [run]
+  )
+  const downloadAssetReceipt = useCallback(
+    (id) => run(() => downloadFile(`/asset-recovery/${id}/receipt`, 'receipt.html')),
     [run]
   )
 
@@ -1285,15 +1314,14 @@ const getCompanyDetail = useCallback(
 
     // Auth
     register,
+    completeSignupVerification,
     login,
     forgotPassword,
     resetPassword,
     getCurrentUser,
-
-    // Approvals
-    listPendingApprovals,
-    approveSignup,
-    rejectSignup,
+    sendOtp,
+    verifyOtp,
+    logout,
 
     // Employees
     listEmployees,
@@ -1372,13 +1400,24 @@ const getCompanyDetail = useCallback(
     updateGoal,
     deleteGoal,
 
-    // Performance
-    listReviews,
-    getMyReviews,
-    createReview,
-    updateReview,
-    acknowledgeReview,
-    deleteReview,
+    // Asset recovery
+    listAssetRecoveries,
+    getAssetSummary,
+    listAssetTransactions,
+    createAssetRecovery,
+    updateAssetRecovery,
+    approveAssetRecovery,
+    rejectAssetRecovery,
+    resolveAssetDispute,
+    refundAssetRecovery,
+    uploadAssetEvidence,
+    downloadAssetEvidence,
+    listMyAssetRecoveries,
+    listMyAssetTransactions,
+    raiseAssetDispute,
+    startAssetCheckout,
+    verifyAssetCheckout,
+    downloadAssetReceipt,
 
     // Notifications
     listNotifications,

@@ -1,3 +1,4 @@
+import AuthBrand from '../AuthBrand'
 import { useState } from 'react'
 import { useForm } from 'react-hook-form'
 import toast from 'react-hot-toast'
@@ -35,6 +36,7 @@ function ForgetPass({ onBack }) {
   return (
     <div className="auth-page auth-page--dark">
       <div className="auth-card">
+        <AuthBrand />
         <h1>Forgot Password?</h1>
         <p>Enter your email and we’ll send you a reset link.</p>
 

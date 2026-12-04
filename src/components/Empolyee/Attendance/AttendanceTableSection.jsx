@@ -93,7 +93,6 @@ function AttendanceTableSection({ employeeId }) {
     const month = getMonthDates(monthValueOf())
     return { from: month[0], to: getDateKey() }
   }, [])
-console.log('defaultRange:', defaultRange);
   const [draftFrom, setDraftFrom] = useState(defaultRange.from)
   const [draftTo, setDraftTo] = useState(defaultRange.to)
   const [appliedRange, setAppliedRange] = useState(defaultRange)
@@ -105,12 +104,10 @@ console.log('defaultRange:', defaultRange);
   const [viewRecord, setViewRecord] = useState(null)
 
   const refresh = useCallback(async () => {
-    debugger;
     setLoading(true)
     setError('')
     try {
       const data = await listAttendance({ employeeId, from: appliedRange.from, to: appliedRange.to })
-      console.log('Attendance data:', data);
       setRecords(data.attendance || [])
     } catch (err) {
       setError(err.message)

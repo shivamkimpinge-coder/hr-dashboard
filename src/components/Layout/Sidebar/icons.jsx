@@ -234,6 +234,20 @@ export function IconMail(props) {
   )
 }
 
+export function IconPhone(props) {
+  return (
+    <svg {...base(props)}>
+      <path
+        d="M4.5 3.5h2.6l1.2 3.4-1.7 1.3a9.5 9.5 0 0 0 4.7 4.7l1.3-1.7 3.4 1.2v2.6c0 1-.8 1.8-1.8 1.7-5.9-.6-10.6-5.3-11.2-11.2-.1-1 .7-1.8 1.7-1.8z"
+        stroke="currentColor"
+        strokeWidth="1.5"
+        strokeLinecap="round"
+        strokeLinejoin="round"
+      />
+    </svg>
+  )
+}
+
 export function IconChevronLeft(props) {
   return (
     <svg {...base(props)} width={16} height={16} viewBox="0 0 16 16">

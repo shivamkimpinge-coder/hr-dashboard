@@ -204,6 +204,196 @@ h1, h2, h3, h4, p {
   box-shadow: 0 0 0 3px rgba(220, 38, 38, 0.1);
 }
 
+.auth-field .PhoneInput {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  box-sizing: border-box;
+  padding: 12px 14px;
+  border-radius: 10px;
+  border: 1px solid #cfd4dc;
+  background: #ffffff;
+  transition: border-color .15s ease, box-shadow .15s ease;
+}
+
+.auth-field .PhoneInput:has(.PhoneInputInput:focus) {
+  border-color: #5b3df5;
+  box-shadow: 0 0 0 3px rgba(91, 61, 245, 0.1);
+}
+
+.auth-field .PhoneInputCountry {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  flex: 0 0 auto;
+}
+
+.auth-field .PhoneInputCountryIcon {
+  width: 1.3em;
+  height: 1em;
+}
+
+.auth-field .PhoneInputCountrySelectArrow {
+  opacity: .6;
+}
+
+.auth-field .PhoneInputInput {
+  flex: 1 1 auto;
+  min-width: 0;
+  border: none;
+  outline: none;
+  font-size: 15px;
+  color: #111827;
+  background: transparent;
+  padding: 0;
+}
+
+.auth-field .PhoneInput--invalid {
+  border-color: #dc2626;
+}
+
+.auth-field .PhoneInput--invalid:has(.PhoneInputInput:focus) {
+  border-color: #dc2626;
+  box-shadow: 0 0 0 3px rgba(220, 38, 38, 0.1);
+}
+
+.auth-otp-row {
+  display: flex;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.auth-otp-input {
+  width: 48px;
+  height: 56px;
+  border-radius: 10px;
+  border: 1px solid #cfd4dc;
+  outline: none;
+  text-align: center;
+  font-size: 22px;
+  font-weight: 600;
+  color: #111827;
+  background: #ffffff;
+}
+
+.auth-otp-input:focus {
+  border-color: #5b3df5;
+  box-shadow: 0 0 0 3px rgba(91, 61, 245, 0.1);
+}
+
+.auth-resend-btn {
+  padding: 0;
+  background: transparent;
+  color: #5b3df5;
+  font-weight: 600;
+}
+
+.auth-resend-btn:disabled {
+  color: #94a3b8;
+  cursor: default;
+}
+
+.auth-method-cards {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  margin-bottom: 20px;
+}
+
+.auth-method-card {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  width: 100%;
+  padding: 12px 14px;
+  border-radius: 12px;
+  border: 1.5px solid #e5e7eb;
+  background: #ffffff;
+  text-align: left;
+  cursor: pointer;
+  transition: border-color .15s ease, background .15s ease, box-shadow .15s ease;
+}
+
+.auth-method-card:hover:not(:disabled) {
+  border-color: #c9c6bf;
+}
+
+.auth-method-card:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+.auth-method-card.is-active {
+  border-color: #5b3df5;
+  background: rgba(91, 61, 245, 0.04);
+  box-shadow: 0 0 0 3px rgba(91, 61, 245, 0.1);
+}
+
+.auth-method-card-icon {
+  flex: 0 0 auto;
+  width: 38px;
+  height: 38px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 10px;
+  background: #f1f2f6;
+  color: #5b3df5;
+}
+
+.auth-method-card.is-active .auth-method-card-icon {
+  background: #5b3df5;
+  color: #ffffff;
+}
+
+.auth-method-card-body {
+  flex: 1 1 auto;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.auth-method-card-body strong {
+  font-size: 14px;
+  color: #111827;
+}
+
+.auth-method-card-body span {
+  font-size: 13px;
+  color: #6b7280;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.auth-method-card-check {
+  flex: 0 0 auto;
+  width: 18px;
+  height: 18px;
+  border-radius: 50%;
+  border: 1.5px solid #cfd4dc;
+  position: relative;
+}
+
+.auth-method-card.is-active .auth-method-card-check {
+  border-color: #5b3df5;
+  background: #5b3df5;
+}
+
+.auth-method-card.is-active .auth-method-card-check::after {
+  content: '';
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: #ffffff;
+  transform: translate(-50%, -50%);
+}
+
 .auth-page--dark .auth-submit-btn {
   background: #5b3df5;
   color: #ffffff;
@@ -7165,6 +7355,196 @@ h1, h2, h3, h4, p {
 .auth-input[aria-invalid='true']:focus {
   border-color: #dc2626;
   box-shadow: 0 0 0 3px rgba(220, 38, 38, 0.1);
+}
+
+.auth-field .PhoneInput {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  box-sizing: border-box;
+  padding: 12px 14px;
+  border-radius: 10px;
+  border: 1px solid #cfd4dc;
+  background: #ffffff;
+  transition: border-color .15s ease, box-shadow .15s ease;
+}
+
+.auth-field .PhoneInput:has(.PhoneInputInput:focus) {
+  border-color: #5b3df5;
+  box-shadow: 0 0 0 3px rgba(91, 61, 245, 0.1);
+}
+
+.auth-field .PhoneInputCountry {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  flex: 0 0 auto;
+}
+
+.auth-field .PhoneInputCountryIcon {
+  width: 1.3em;
+  height: 1em;
+}
+
+.auth-field .PhoneInputCountrySelectArrow {
+  opacity: .6;
+}
+
+.auth-field .PhoneInputInput {
+  flex: 1 1 auto;
+  min-width: 0;
+  border: none;
+  outline: none;
+  font-size: 15px;
+  color: #111827;
+  background: transparent;
+  padding: 0;
+}
+
+.auth-field .PhoneInput--invalid {
+  border-color: #dc2626;
+}
+
+.auth-field .PhoneInput--invalid:has(.PhoneInputInput:focus) {
+  border-color: #dc2626;
+  box-shadow: 0 0 0 3px rgba(220, 38, 38, 0.1);
+}
+
+.auth-otp-row {
+  display: flex;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.auth-otp-input {
+  width: 48px;
+  height: 56px;
+  border-radius: 10px;
+  border: 1px solid #cfd4dc;
+  outline: none;
+  text-align: center;
+  font-size: 22px;
+  font-weight: 600;
+  color: #111827;
+  background: #ffffff;
+}
+
+.auth-otp-input:focus {
+  border-color: #5b3df5;
+  box-shadow: 0 0 0 3px rgba(91, 61, 245, 0.1);
+}
+
+.auth-resend-btn {
+  padding: 0;
+  background: transparent;
+  color: #5b3df5;
+  font-weight: 600;
+}
+
+.auth-resend-btn:disabled {
+  color: #94a3b8;
+  cursor: default;
+}
+
+.auth-method-cards {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  margin-bottom: 20px;
+}
+
+.auth-method-card {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  width: 100%;
+  padding: 12px 14px;
+  border-radius: 12px;
+  border: 1.5px solid #e5e7eb;
+  background: #ffffff;
+  text-align: left;
+  cursor: pointer;
+  transition: border-color .15s ease, background .15s ease, box-shadow .15s ease;
+}
+
+.auth-method-card:hover:not(:disabled) {
+  border-color: #c9c6bf;
+}
+
+.auth-method-card:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+.auth-method-card.is-active {
+  border-color: #5b3df5;
+  background: rgba(91, 61, 245, 0.04);
+  box-shadow: 0 0 0 3px rgba(91, 61, 245, 0.1);
+}
+
+.auth-method-card-icon {
+  flex: 0 0 auto;
+  width: 38px;
+  height: 38px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 10px;
+  background: #f1f2f6;
+  color: #5b3df5;
+}
+
+.auth-method-card.is-active .auth-method-card-icon {
+  background: #5b3df5;
+  color: #ffffff;
+}
+
+.auth-method-card-body {
+  flex: 1 1 auto;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.auth-method-card-body strong {
+  font-size: 14px;
+  color: #111827;
+}
+
+.auth-method-card-body span {
+  font-size: 13px;
+  color: #6b7280;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.auth-method-card-check {
+  flex: 0 0 auto;
+  width: 18px;
+  height: 18px;
+  border-radius: 50%;
+  border: 1.5px solid #cfd4dc;
+  position: relative;
+}
+
+.auth-method-card.is-active .auth-method-card-check {
+  border-color: #5b3df5;
+  background: #5b3df5;
+}
+
+.auth-method-card.is-active .auth-method-card-check::after {
+  content: '';
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: #ffffff;
+  transform: translate(-50%, -50%);
 }
 
 .auth-page--dark .auth-submit-btn {
@@ -15275,6 +15655,196 @@ h1, h2, h3, h4, p {
   box-shadow: 0 0 0 3px rgba(220, 38, 38, 0.1);
 }
 
+.auth-field .PhoneInput {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  box-sizing: border-box;
+  padding: 12px 14px;
+  border-radius: 10px;
+  border: 1px solid #cfd4dc;
+  background: #ffffff;
+  transition: border-color .15s ease, box-shadow .15s ease;
+}
+
+.auth-field .PhoneInput:has(.PhoneInputInput:focus) {
+  border-color: #5b3df5;
+  box-shadow: 0 0 0 3px rgba(91, 61, 245, 0.1);
+}
+
+.auth-field .PhoneInputCountry {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  flex: 0 0 auto;
+}
+
+.auth-field .PhoneInputCountryIcon {
+  width: 1.3em;
+  height: 1em;
+}
+
+.auth-field .PhoneInputCountrySelectArrow {
+  opacity: .6;
+}
+
+.auth-field .PhoneInputInput {
+  flex: 1 1 auto;
+  min-width: 0;
+  border: none;
+  outline: none;
+  font-size: 15px;
+  color: #111827;
+  background: transparent;
+  padding: 0;
+}
+
+.auth-field .PhoneInput--invalid {
+  border-color: #dc2626;
+}
+
+.auth-field .PhoneInput--invalid:has(.PhoneInputInput:focus) {
+  border-color: #dc2626;
+  box-shadow: 0 0 0 3px rgba(220, 38, 38, 0.1);
+}
+
+.auth-otp-row {
+  display: flex;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.auth-otp-input {
+  width: 48px;
+  height: 56px;
+  border-radius: 10px;
+  border: 1px solid #cfd4dc;
+  outline: none;
+  text-align: center;
+  font-size: 22px;
+  font-weight: 600;
+  color: #111827;
+  background: #ffffff;
+}
+
+.auth-otp-input:focus {
+  border-color: #5b3df5;
+  box-shadow: 0 0 0 3px rgba(91, 61, 245, 0.1);
+}
+
+.auth-resend-btn {
+  padding: 0;
+  background: transparent;
+  color: #5b3df5;
+  font-weight: 600;
+}
+
+.auth-resend-btn:disabled {
+  color: #94a3b8;
+  cursor: default;
+}
+
+.auth-method-cards {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  margin-bottom: 20px;
+}
+
+.auth-method-card {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  width: 100%;
+  padding: 12px 14px;
+  border-radius: 12px;
+  border: 1.5px solid #e5e7eb;
+  background: #ffffff;
+  text-align: left;
+  cursor: pointer;
+  transition: border-color .15s ease, background .15s ease, box-shadow .15s ease;
+}
+
+.auth-method-card:hover:not(:disabled) {
+  border-color: #c9c6bf;
+}
+
+.auth-method-card:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+.auth-method-card.is-active {
+  border-color: #5b3df5;
+  background: rgba(91, 61, 245, 0.04);
+  box-shadow: 0 0 0 3px rgba(91, 61, 245, 0.1);
+}
+
+.auth-method-card-icon {
+  flex: 0 0 auto;
+  width: 38px;
+  height: 38px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 10px;
+  background: #f1f2f6;
+  color: #5b3df5;
+}
+
+.auth-method-card.is-active .auth-method-card-icon {
+  background: #5b3df5;
+  color: #ffffff;
+}
+
+.auth-method-card-body {
+  flex: 1 1 auto;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.auth-method-card-body strong {
+  font-size: 14px;
+  color: #111827;
+}
+
+.auth-method-card-body span {
+  font-size: 13px;
+  color: #6b7280;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.auth-method-card-check {
+  flex: 0 0 auto;
+  width: 18px;
+  height: 18px;
+  border-radius: 50%;
+  border: 1.5px solid #cfd4dc;
+  position: relative;
+}
+
+.auth-method-card.is-active .auth-method-card-check {
+  border-color: #5b3df5;
+  background: #5b3df5;
+}
+
+.auth-method-card.is-active .auth-method-card-check::after {
+  content: '';
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: #ffffff;
+  transform: translate(-50%, -50%);
+}
+
 .auth-page--dark .auth-submit-btn {
   background: #5b3df5;
   color: #ffffff;
@@ -22236,6 +22806,196 @@ h1, h2, h3, h4, p {
 .auth-input[aria-invalid='true']:focus {
   border-color: #dc2626;
   box-shadow: 0 0 0 3px rgba(220, 38, 38, 0.1);
+}
+
+.auth-field .PhoneInput {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  box-sizing: border-box;
+  padding: 12px 14px;
+  border-radius: 10px;
+  border: 1px solid #cfd4dc;
+  background: #ffffff;
+  transition: border-color .15s ease, box-shadow .15s ease;
+}
+
+.auth-field .PhoneInput:has(.PhoneInputInput:focus) {
+  border-color: #5b3df5;
+  box-shadow: 0 0 0 3px rgba(91, 61, 245, 0.1);
+}
+
+.auth-field .PhoneInputCountry {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  flex: 0 0 auto;
+}
+
+.auth-field .PhoneInputCountryIcon {
+  width: 1.3em;
+  height: 1em;
+}
+
+.auth-field .PhoneInputCountrySelectArrow {
+  opacity: .6;
+}
+
+.auth-field .PhoneInputInput {
+  flex: 1 1 auto;
+  min-width: 0;
+  border: none;
+  outline: none;
+  font-size: 15px;
+  color: #111827;
+  background: transparent;
+  padding: 0;
+}
+
+.auth-field .PhoneInput--invalid {
+  border-color: #dc2626;
+}
+
+.auth-field .PhoneInput--invalid:has(.PhoneInputInput:focus) {
+  border-color: #dc2626;
+  box-shadow: 0 0 0 3px rgba(220, 38, 38, 0.1);
+}
+
+.auth-otp-row {
+  display: flex;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.auth-otp-input {
+  width: 48px;
+  height: 56px;
+  border-radius: 10px;
+  border: 1px solid #cfd4dc;
+  outline: none;
+  text-align: center;
+  font-size: 22px;
+  font-weight: 600;
+  color: #111827;
+  background: #ffffff;
+}
+
+.auth-otp-input:focus {
+  border-color: #5b3df5;
+  box-shadow: 0 0 0 3px rgba(91, 61, 245, 0.1);
+}
+
+.auth-resend-btn {
+  padding: 0;
+  background: transparent;
+  color: #5b3df5;
+  font-weight: 600;
+}
+
+.auth-resend-btn:disabled {
+  color: #94a3b8;
+  cursor: default;
+}
+
+.auth-method-cards {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  margin-bottom: 20px;
+}
+
+.auth-method-card {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  width: 100%;
+  padding: 12px 14px;
+  border-radius: 12px;
+  border: 1.5px solid #e5e7eb;
+  background: #ffffff;
+  text-align: left;
+  cursor: pointer;
+  transition: border-color .15s ease, background .15s ease, box-shadow .15s ease;
+}
+
+.auth-method-card:hover:not(:disabled) {
+  border-color: #c9c6bf;
+}
+
+.auth-method-card:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+.auth-method-card.is-active {
+  border-color: #5b3df5;
+  background: rgba(91, 61, 245, 0.04);
+  box-shadow: 0 0 0 3px rgba(91, 61, 245, 0.1);
+}
+
+.auth-method-card-icon {
+  flex: 0 0 auto;
+  width: 38px;
+  height: 38px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 10px;
+  background: #f1f2f6;
+  color: #5b3df5;
+}
+
+.auth-method-card.is-active .auth-method-card-icon {
+  background: #5b3df5;
+  color: #ffffff;
+}
+
+.auth-method-card-body {
+  flex: 1 1 auto;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.auth-method-card-body strong {
+  font-size: 14px;
+  color: #111827;
+}
+
+.auth-method-card-body span {
+  font-size: 13px;
+  color: #6b7280;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.auth-method-card-check {
+  flex: 0 0 auto;
+  width: 18px;
+  height: 18px;
+  border-radius: 50%;
+  border: 1.5px solid #cfd4dc;
+  position: relative;
+}
+
+.auth-method-card.is-active .auth-method-card-check {
+  border-color: #5b3df5;
+  background: #5b3df5;
+}
+
+.auth-method-card.is-active .auth-method-card-check::after {
+  content: '';
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: #ffffff;
+  transform: translate(-50%, -50%);
 }
 
 .auth-page--dark .auth-submit-btn {

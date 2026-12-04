@@ -41,7 +41,6 @@ function PasswordField({ id, registerProps, invalidProps, rest }) {
         className="password-toggle-btn"
         onClick={() => setVisible((prev) => !prev)}
         aria-label={visible ? 'Hide password' : 'Show password'}
-        tabIndex={-1}
       >
         {visible ? <IconEyeOff /> : <IconEye />}
       </button>
@@ -94,13 +93,13 @@ function CommonForm({
             className={fieldError ? 'PhoneInput--invalid' : ''}
             {...phoneRest}
           />
-          {fieldError ? <span className="field-error">{fieldError.message}</span> : null}
+          {fieldError ? <span id={`${inputId}-error`} className="field-error">{fieldError.message}</span> : null}
         </div>
       )
     }
 
     const registerProps = !isStatic && register ? register(name, rules) : {}
-    const invalidProps = fieldError ? { 'aria-invalid': 'true' } : {}
+    const invalidProps = fieldError ? { 'aria-invalid': 'true', 'aria-describedby': `${inputId}-error` } : {}
 
     let fieldNode
     if (isStatic) {
@@ -127,7 +126,7 @@ function CommonForm({
       <div className={wrapperClassName || fieldClassName} key={name}>
         {label ? <label htmlFor={inputId}>{label}</label> : null}
         {fieldNode}
-        {fieldError ? <span className="field-error">{fieldError.message}</span> : null}
+        {fieldError ? <span id={`${inputId}-error`} className="field-error">{fieldError.message}</span> : null}
       </div>
     )
   }

@@ -122,6 +122,7 @@ function DashboardGreeting({ currentUser, subtitle }) {
 
   return (
     <div className="dashboard-greeting">
+      <time className="overview-date" dateTime={getDateKey(now)}>{now.toLocaleDateString(undefined, { weekday: 'long', month: 'long', day: 'numeric' })}</time>
       <h2>
         {greetingForHour(now.getHours())}, {firstName}
       </h2>
@@ -618,7 +619,7 @@ function OverviewContent({
       <section className="row g-3">
         <div className="col-lg-12">
           <div className="page-head">
-            <DashboardGreeting currentUser={currentUser} subtitle="Hee's what's happening with your team today." />
+            <DashboardGreeting currentUser={currentUser} subtitle="Here’s what’s happening with your team today." />
             <Button variant="secondary" to="/dashboard/employees">
               View all employees
             </Button>
@@ -651,6 +652,7 @@ function OverviewContent({
                   <button
                     key={option.value}
                     type="button"
+                    aria-pressed={headcountRange === option.value}
                     className={headcountRange === option.value ? 'is-active' : ''}
                     onClick={() => onHeadcountRangeChange(option.value)}
                   >

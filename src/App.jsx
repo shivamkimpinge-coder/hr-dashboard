@@ -17,9 +17,10 @@ import MarkAttendance from './components/Attendance/markAttendance'
 import AttendanceReports from './components/Attendance/attendanceReports'
 import TaskBoard from './components/Tasks/taskBoard'
 import Goals from './components/Performance/goals'
-import PerformanceReview from './components/Performance/performanceReview'
-import Notifications from './components/Notifications'  
-import PendingApprovals from './components/Approvals'
+import GoogleReviews from './components/Review/GoogleReviews'
+import AssetRecoveryAdmin from './components/AssetRecovery/AssetRecoveryAdmin'
+import MyAssetCharges from './components/AssetRecovery/MyAssetCharges'
+import Notifications from './components/Notifications'
 import SuperAdminLayout from './components/SuperAdmin/layout'
 import SuperAdminDashboard from './components/SuperAdmin'
 import SuperAdminCompanyDetail from './components/SuperAdmin/companyDetail'
@@ -29,15 +30,17 @@ import ForgetPass from './components/Auth/forgotpass'
 import Login from './components/Auth/login'
 import Signup from './components/Auth/signup'
 import ResetPass from './components/Auth/resetpass'
+import Setup2FA from './components/Auth/Setup2FA/Setup2FA'
 
 import RequireManager from './utils/RequireManager'
 import { isManagerRole, isSuperAdmin } from './utils/roles'
-import { clearSession, getStoredUser, getToken, saveSession, saveStoredUser } from './hooks/useApi'
+import useApi, { clearSession, getStoredUser, getToken, saveSession, saveStoredUser } from './hooks/useApi'
 
 function AppRoutes() {
   const [isLoggedIn, setIsLoggedIn] = useState(() => Boolean(getToken()))
   const [currentUser, setCurrentUser] = useState(getStoredUser)
   const navigate = useNavigate()
+  const { logout } = useApi()
 
   const handleAuthSuccess = (user, token) => {
     // Without a user object there is no role to enforce against, so signing in
@@ -62,11 +65,16 @@ function AppRoutes() {
     })
   }
 
-  const handleSignupSuccess = (message) => {
-    navigate('/', { replace: true, state: { signupSuccess: true, message } })
+  const handleSignupSuccess = (message, email, phone) => {
+    navigate('/verify-2fa', { replace: true, state: { message, email, phone } })
   }
 
   const handleLogout = () => {
+    // Best-effort — the local session is cleared and the user is sent to
+    // sign-in regardless of whether this reaches the server (token already
+    // expired, offline, etc.). It just means a leaked token would otherwise
+    // go on being accepted as the account's active session a bit longer.
+    logout().catch(() => {})
     clearSession()
     setCurrentUser(null)
     setIsLoggedIn(false)
@@ -81,6 +89,7 @@ function AppRoutes() {
 
       <Route path="/" element={<Login onLoginSuccess={handleAuthSuccess} onForgotPassword={() => navigate('/forgot-password')} />} />
       <Route path="/signup" element={<Signup onSignupSuccess={handleSignupSuccess} />} />
+      <Route path="/verify-2fa" element={<Setup2FA />} />
       <Route path="/forgot-password" element={<ForgetPass onBack={() => navigate('/')} />} />
       <Route path="/reset-password" element={<ResetPass onBack={() => navigate('/')} />} />
 
@@ -125,15 +134,6 @@ function AppRoutes() {
         />
         <Route path="employees/:employeeId/*" element={<EmployeeDetails />} />
 
-        <Route
-          path="approvals"
-          element={
-            <RequireManager currentUser={currentUser}>
-              <PendingApprovals currentUser={currentUser} />
-            </RequireManager>
-          }
-        />
-
         <Route path="attendance" element={isManager ? <TeamAttendanceOverview /> : <CheckInOut currentUser={currentUser} />} />
         <Route
           path="attendance/mark"
@@ -167,8 +167,17 @@ function AppRoutes() {
         />
 
         <Route path="performance" element={<Goals currentUser={currentUser} />} />
-        <Route path="performance/reviews" element={<PerformanceReview currentUser={currentUser} />} />
 
+        <Route path="reviews" element={<GoogleReviews />} />
+        <Route
+          path="asset-recovery"
+          element={
+            <RequireManager currentUser={currentUser}>
+              <AssetRecoveryAdmin currentUser={currentUser} />
+            </RequireManager>
+          }
+        />
+        <Route path="my-asset-charges" element={<MyAssetCharges currentUser={currentUser} />} />
         <Route path="tasks" element={<TaskBoard currentUser={currentUser} />} />
         <Route path="notifications" element={<Notifications currentUser={currentUser} />} />
         <Route

@@ -7,6 +7,8 @@ import { formatDateDisplay, statusPillClass } from '../leaveFormConfig'
 const dayWord = (n) => `${n} day${n === 1 ? '' : 's'}`
 
 function LeaveDetails({ leave, onClose, currentUser }) {
+  
+
   const { getEmployeeLeaveBalance } = useApi()
   const isManager = isManagerRole(currentUser)
 

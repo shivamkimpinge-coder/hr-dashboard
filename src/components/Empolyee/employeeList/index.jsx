@@ -82,7 +82,6 @@ function EmployeeModal({ employee, onClose }) {
             <p>{employee.address || '—'}</p>
           </div>
         </div>
-
         <div className="action-row mt-3">
           <Button variant="secondary" to={`/dashboard/employees/${employee.employeeId}`}>
             View Full Details →
@@ -116,8 +115,11 @@ function DeleteModal({ employee, onCancel, onConfirm, deleting, error }) {
 }
 
 function EmployeeList({ employees, loading, error, searchTerm = '', onChanged, currentUser }) {
-  const { deleteEmployee } = useApi()
+  // console.log("employe data",employees)
+  
+  const { deleteEmployee, updateEmployee } = useApi()
   const isAdmin = isAdminRole(currentUser)
+  const currentUserId = currentUser?._id || currentUser?.id
 
   const [viewingEmployee, setViewingEmployee] = useState(null)
   const [editingEmployee, setEditingEmployee] = useState(null)
@@ -125,6 +127,27 @@ function EmployeeList({ employees, loading, error, searchTerm = '', onChanged, c
   const [employeeToDelete, setEmployeeToDelete] = useState(null)
   const [deleteError, setDeleteError] = useState('')
   const [deleting, setDeleting] = useState(false)
+  const [togglingId, setTogglingId] = useState(null)
+
+  // Deactivating blocks login immediately (authControllers.js login() checks
+  // status before issuing a token); the server independently re-enforces
+  // "not your own account" and "not the last active Admin" too, this just
+  // avoids sending a request that's guaranteed to be rejected.
+  const handleToggleStatus = async (employee) => {
+    
+    const nextStatus = employee.status === 'Active' ? 'Inactive' : 'Active'
+    setTogglingId(employee._id)
+   
+    try {
+      await updateEmployee(employee.employeeId || employee._id, { status: nextStatus })
+      toast.success(nextStatus === 'Active' ? `${employee.name} activated.` : `${employee.name} deactivated — they can no longer sign in.`)
+      await onChanged?.()
+    } catch (err) {
+      toast.error(err.message || 'Failed to update status.')
+    } finally {
+      setTogglingId(null)
+    }
+  }
 
   const handleDeleteRequest = (employee) => {
     setDeleteError('')
@@ -228,6 +251,15 @@ function EmployeeList({ employees, loading, error, searchTerm = '', onChanged, c
                       <Button variant="edit" onClick={() => setEditingEmployee(employee)}>
                         Edit
                       </Button>
+                      {isAdmin && employee._id !== currentUserId ? (
+                        <Button
+                          variant={employee.status === 'Active' ? 'warn' : 'approve'}
+                          onClick={() => handleToggleStatus(employee)}
+                          disabled={togglingId === employee._id}
+                        >
+                          {togglingId === employee._id ? '...' : employee.status === 'Active' ? 'Deactivate' : 'Activate'}
+                        </Button>
+                      ) : null}
                       {isAdmin ? (
                         <Button variant="delete" onClick={() => handleDeleteRequest(employee)}>
                           Delete

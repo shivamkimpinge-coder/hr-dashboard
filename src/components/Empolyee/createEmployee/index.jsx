@@ -38,7 +38,6 @@ function CreateEmployee({ open, onClose, onCreated, currentUser }) {
       toast.error(error.message)
     }
   }
-console.log('open', open)
   return (
     <div className="modal-backdrop" role="dialog" aria-modal="true">
       <div className="modal-card">

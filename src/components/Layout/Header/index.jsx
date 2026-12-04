@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import { Link, useLocation, useNavigate } from 'react-router-dom'
 import useApi from '../../../hooks/useApi'
 import { IconChevronDown, IconLogout, IconUser } from '../Sidebar/icons'
+import { isManagerRole } from '../../../utils/roles'
 import NotificationBell from './NotificationBell'
 
 const getInitials = (name = '') =>
@@ -19,6 +20,7 @@ function Header({
   onLogout,
   onToggleSidebar,
 }) {
+  const canSearchEmployees = isManagerRole(currentUser)
   const { listEmployees } = useApi()
   const navigate = useNavigate()
   const location = useLocation()
@@ -121,7 +123,7 @@ function Header({
     const searchEmployees = async () => {
       const searchText = search.trim()
 
-      if (!searchText) {
+      if (!canSearchEmployees || !searchText) {
         setSearchResults([])
         return
       }
@@ -147,7 +149,7 @@ function Header({
     const timer = setTimeout(searchEmployees, 300)
 
     return () => clearTimeout(timer)
-  }, [search, listEmployees])
+  }, [search, listEmployees, canSearchEmployees])
 
   const handleKeyDown = (event) => {
     if (!isOpen || searchResults.length === 0) return
@@ -188,7 +190,7 @@ function Header({
 
       <div className="header-actions">
 
-        <form
+        {canSearchEmployees && <form
           className="global-search-wrapper"
           ref={wrapperRef}
           onSubmit={(event) => {
@@ -212,7 +214,8 @@ function Header({
             <input
               ref={inputRef}
               type="text"
-              placeholder="Search employees..."
+              aria-label="Search employees"
+              placeholder="Search employees…"
               value={search}
               onChange={(e) => {
                 setSearch(e.target.value)
@@ -298,7 +301,7 @@ function Header({
             </div>
           )}
 
-        </form>
+        </form>}
 
         <NotificationBell />
 
@@ -307,6 +310,7 @@ function Header({
             <button
               type="button"
               className={`header-user-trigger${isUserMenuOpen ? ' is-open' : ''}`}
+              aria-label={`Account menu for ${currentUser.name}`}
               aria-expanded={isUserMenuOpen}
               onClick={() => setIsUserMenuOpen((prev) => !prev)}
             >

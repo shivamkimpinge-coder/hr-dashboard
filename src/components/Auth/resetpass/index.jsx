@@ -1,3 +1,4 @@
+import AuthBrand from '../AuthBrand'
 import { useState } from 'react'
 import { useForm } from 'react-hook-form'
 import { useSearchParams } from 'react-router-dom'
@@ -41,6 +42,7 @@ function ResetPass({ onBack }) {
   return (
     <div className="auth-page auth-page--light">
       <div className="auth-card">
+        <AuthBrand />
         <h1>Reset Password</h1>
 
         <p>Enter your new password and confirm it below.</p>

@@ -28,7 +28,7 @@ function CompanyCodeCard() {
     <div className="col-lg-4">
       <div className="overview-card">
         <h4>Company code</h4>
-        <p>Share this with new hires so they can request to join {company?.name || 'your company'} at signup.</p>
+        <p>Share this with new hires so they can create their account at {company?.name || 'your company'}'s signup page.</p>
         {company ? (
           <div className="profile-company-code-box">
             <span className="profile-company-code-value">{company.code}</span>

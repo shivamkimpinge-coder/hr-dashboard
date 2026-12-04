@@ -8,7 +8,8 @@ import {
   IconWallet,
   IconCalendar,
   IconTrendingUp,
-  IconUserCheck,
+  IconSparkle,
+  IconBriefcase,
 } from './icons'
 
 function buildSuperAdminNavItems() {
@@ -26,17 +27,14 @@ function buildNavItems(canManageEmployees) {
   to: '/dashboard/employees'
 },
 
-    canManageEmployees && {
-      key: 'approvals',
-      label: 'Approvals',
-      icon: IconUserCheck,
-      to: '/dashboard/approvals',
-    },
-
     { key: 'attendance', label: 'Attendance', icon: IconClock, to: '/dashboard/attendance' },
     { key: 'leaves', label: 'Leaves', icon: IconCalendar, to: '/dashboard/leave' },
     { key: 'performance', label: 'Performance', icon: IconTrendingUp, to: '/dashboard/performance' },
+    { key: 'reviews', label: 'Reviews', icon: IconSparkle, to: '/dashboard/reviews' },
     { key: 'payroll', label: 'Payroll', icon: IconWallet, to: '/dashboard/payroll' },
+    canManageEmployees
+      ? { key: 'asset-recovery', label: 'Asset Recovery', icon: IconBriefcase, to: '/dashboard/asset-recovery' }
+      : { key: 'my-asset-charges', label: 'My Asset Charges', icon: IconBriefcase, to: '/dashboard/my-asset-charges' },
     { key: 'tasks', label: 'Tasks', icon: IconKanban, to: '/dashboard/tasks' },
   ].filter(Boolean)
 }
@@ -64,7 +62,7 @@ const navItems = useMemo(
 
       <p className="sidebar-section-label">Menu</p>
 
-      <nav className="sidebar-links">
+      <nav className="sidebar-links" aria-label="Workspace">
         {navItems.map((item) => {
           const Icon = item.icon
           return (
@@ -72,6 +70,7 @@ const navItems = useMemo(
               key={item.key}
               to={item.to}
               end={item.end}
+              aria-label={item.label}
               title={collapsed ? item.label : undefined}
               onClick={onNavigate}
               className={({ isActive }) => `sidebar-nav-item${isActive ? ' active-link' : ''}`}
