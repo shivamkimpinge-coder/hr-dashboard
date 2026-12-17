@@ -120,11 +120,16 @@ function Header({
   }
 
   useEffect(() => {
+    let active = true
+    setSearchResults([])
+    setActiveIndex(-1)
+    setSearching(Boolean(canSearchEmployees && search.trim()))
     const searchEmployees = async () => {
       const searchText = search.trim()
 
       if (!canSearchEmployees || !searchText) {
         setSearchResults([])
+        setSearching(false)
         return
       }
 
@@ -136,19 +141,23 @@ function Header({
           limit: 10,
         })
 
-        setSearchResults(data.employees || [])
-        setActiveIndex(-1)
+        if (active) {
+          setSearchResults(data.employees || [])
+          setActiveIndex(-1)
+        }
       } catch (error) {
-        console.error('Employee search failed:', error)
-        setSearchResults([])
+        if (active) {
+          console.error('Employee search failed:', error)
+          setSearchResults([])
+        }
       } finally {
-        setSearching(false)
+        if (active) setSearching(false)
       }
     }
 
     const timer = setTimeout(searchEmployees, 300)
 
-    return () => clearTimeout(timer)
+    return () => { active = false; clearTimeout(timer) }
   }, [search, listEmployees, canSearchEmployees])
 
   const handleKeyDown = (event) => {

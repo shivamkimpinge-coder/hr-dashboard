@@ -4,6 +4,7 @@ import Button from '../../../utils/Button/button'
 import SectionTabs from '../../../utils/SectionTabs/sectionTabs'
 import PerfAvatar from '../../Performance/PerfAvatar'
 import useApi from '../../../hooks/useApi'
+import { LoadingRegion, TableLoadingRow } from '../../../utils/Loading/LoadingState'
 import {
   IconCalendar,
   IconUserCheck,
@@ -159,6 +160,7 @@ function TeamAttendanceOverview() {
         </div>
       </div>
 
+      <LoadingRegion loading={loading && rows.length > 0} label="Updating attendance">
       <div className="table-responsive">
         <table className="table table-dark table-hover align-middle mb-0">
           <thead>
@@ -173,10 +175,8 @@ function TeamAttendanceOverview() {
             </tr>
           </thead>
           <tbody>
-            {loading ? (
-              <tr>
-                <td colSpan={7}>Loading attendance...</td>
-              </tr>
+            {loading && rows.length === 0 ? (
+              <TableLoadingRow columns={7} label="Loading attendance" />
             ) : rows.length === 0 ? (
               <tr>
                 <td colSpan={7}>No active employees found.</td>
@@ -215,6 +215,7 @@ function TeamAttendanceOverview() {
           </tbody>
         </table>
       </div>
+      </LoadingRegion>
     </div>
   )
 }

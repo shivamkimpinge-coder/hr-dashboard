@@ -1,4 +1,6 @@
-import { useCallback, useEffect, useMemo, useState } from 'react'
+import ServerPagination from '../../../utils/Pagination/ServerPagination'
+import { LoadingRegion, LoadingState } from '../../../utils/Loading/LoadingState'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import { isManagerRole } from '../../../utils/roles'
 import toast from 'react-hot-toast'
 import Button from '../../../utils/Button/button'
@@ -7,7 +9,6 @@ import EmployeeSearchFilter from '../../../utils/EmployeeSearchFilter'
 import { IconAlertTriangle, IconClock, IconTarget, IconUserCheck } from '../../Layout/Sidebar/icons'
 import { PERFORMANCE_TABS } from '../../../utils/Performance/performanceTabs'
 import useApi from '../../../hooks/useApi'
-import useEmployeeDirectory from '../../../utils/Performance/useEmployeeDirectory'
 import PerfAvatar from '../PerfAvatar'
 import PerfStats from '../PerfStats'
 import {
@@ -20,7 +21,7 @@ import {
   isGoalOverdue,
 } from '../../../utils/Performance/performanceStore'
 
-function GoalForm({ goal, employees, isManager, onClose, onSaved }) {
+function GoalForm({ goal, isManager, onClose, onSaved }) {
   const { createGoal, updateGoal } = useApi()
   const isEdit = Boolean(goal)
   const [saving, setSaving] = useState(false)
@@ -95,17 +96,9 @@ function GoalForm({ goal, employees, isManager, onClose, onSaved }) {
         <form className="employee-form" onSubmit={handleSubmit} noValidate>
           <div className="form-grid">
             {isManager ? (
-              <div className="form-field">
-                <label htmlFor="goal-employee">Employee</label>
-                <select id="goal-employee" value={form.employeeId} onChange={handleChange('employeeId')} required>
-                  <option value="">Select employee</option>
-                  {employees.map((employee) => (
-                    <option key={employee._id} value={employee.employeeId}>
-                      {employee.employeeId} — {employee.name}
-                    </option>
-                  ))}
-                </select>
-              </div>
+              <EmployeeSearchFilter id="goal-employee" label="Employee" placeholder="Search employees..."
+                value={form.employeeId} allowAll={false}
+                onChange={(value) => setForm(prev => ({ ...prev, employeeId: value }))} />
             ) : null}
 
             <div className="form-field">
@@ -161,7 +154,7 @@ function GoalForm({ goal, employees, isManager, onClose, onSaved }) {
           </div>
 
           <div className="action-row">
-            <Button type="submit" disabled={saving}>
+            <Button type="submit" loading={saving}>
               {saving ? 'Saving...' : isEdit ? 'Save Changes' : 'Create Goal'}
             </Button>
           </div>
@@ -229,10 +222,14 @@ function GoalCard({ goal, isManager, onEdit, onDelete }) {
 
 function GoalsList({ currentUser }) {
   const isManager = isManagerRole(currentUser)
-  const { employees } = useEmployeeDirectory(currentUser)
   const { listGoals, getMyGoals, deleteGoal } = useApi()
 
+  const requestId = useRef(0)
   const [goals, setGoals] = useState([])
+  const [page, setPage] = useState(1)
+  const [pageSize, setPageSize] = useState(10)
+  const [total, setTotal] = useState(0)
+  const [goalStats, setGoalStats] = useState({ total: 0, completed: 0, inProgress: 0, overdue: 0 })
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState('')
   const [employeeFilter, setEmployeeFilter] = useState('')
@@ -240,37 +237,35 @@ function GoalsList({ currentUser }) {
   const [formGoal, setFormGoal] = useState(undefined)
 
   const refresh = useCallback(async () => {
+    const id = ++requestId.current
     setLoading(true)
     setError('')
     try {
       const data = isManager
-        ? await listGoals({ employeeId: employeeFilter || undefined, status: statusFilter || undefined })
-        : await getMyGoals()
-      const all = data.goals || []
-      setGoals(isManager ? all : all.filter((goal) => !statusFilter || goal.status === statusFilter))
+        ? await listGoals({ page, limit: pageSize, employeeId: employeeFilter || undefined, status: statusFilter || undefined })
+        : await getMyGoals({ page, limit: pageSize, status: statusFilter || undefined })
+      if (id !== requestId.current) return
+      if (page > (data.totalPages || 1)) { setPage(data.totalPages || 1); return }
+      setGoals(data.goals || [])
+      setTotal(data.total || 0)
+      setGoalStats(data.stats || { total: 0, completed: 0, inProgress: 0, overdue: 0 })
     } catch (err) {
-      setError(err.message)
+      if (id === requestId.current) setError(err.message)
     } finally {
-      setLoading(false)
+      if (id === requestId.current) setLoading(false)
     }
-  }, [isManager, employeeFilter, statusFilter, listGoals, getMyGoals])
+  }, [isManager, employeeFilter, statusFilter, page, pageSize, listGoals, getMyGoals])
 
   useEffect(() => {
     refresh()
   }, [refresh])
 
-  const stats = useMemo(() => {
-    const total = goals.length
-    const completed = goals.filter((goal) => goal.status === GOAL_STATUS.COMPLETED).length
-    const inProgress = goals.filter((goal) => goal.status === GOAL_STATUS.IN_PROGRESS).length
-    const overdue = goals.filter(isGoalOverdue).length
-    return [
-      { label: 'Total Goals', value: total, icon: IconTarget, tone: 'primary' },
-      { label: 'Completed', value: completed, icon: IconUserCheck, tone: 'green' },
-      { label: 'In Progress', value: inProgress, icon: IconClock, tone: 'blue' },
-      { label: 'Overdue', value: overdue, icon: IconAlertTriangle, tone: overdue ? 'red' : 'amber' },
-    ]
-  }, [goals])
+  const stats = [
+    { label: 'Total Goals', value: goalStats.total, icon: IconTarget, tone: 'primary' },
+    { label: 'Completed', value: goalStats.completed, icon: IconUserCheck, tone: 'green' },
+    { label: 'In Progress', value: goalStats.inProgress, icon: IconClock, tone: 'blue' },
+    { label: 'Overdue', value: goalStats.overdue, icon: IconAlertTriangle, tone: goalStats.overdue ? 'red' : 'amber' },
+  ]
 
   const handleDelete = async (goal) => {
     try {
@@ -300,15 +295,14 @@ function GoalsList({ currentUser }) {
         {isManager ? (
           <EmployeeSearchFilter
             id="goal-employee-filter"
-            employees={employees}
-            value={employeeFilter}
-            onChange={setEmployeeFilter}
+              value={employeeFilter}
+            onChange={(value) => { setPage(1); setEmployeeFilter(value) }}
           />
         ) : null}
 
         <div className="form-field filter-field">
           <label htmlFor="goal-status-filter">Filter by status</label>
-          <select id="goal-status-filter" value={statusFilter} onChange={(event) => setStatusFilter(event.target.value)}>
+          <select id="goal-status-filter" value={statusFilter} onChange={(event) => { setPage(1); setStatusFilter(event.target.value) }}>
             <option value="">All statuses</option>
             {GOAL_STATUSES.map((status) => (
               <option key={status} value={status}>
@@ -321,8 +315,8 @@ function GoalsList({ currentUser }) {
 
       {error ? <div className="feedback-banner feedback-banner-error">{error}</div> : null}
 
-      {loading ? (
-        <p className="form-hint">Loading goals...</p>
+      {loading && goals.length === 0 ? (
+        <LoadingState label="Loading goals" rows={6} />
       ) : goals.length === 0 ? (
         <div className="empty-state">
           <span className="perf-empty-icon">
@@ -331,23 +325,21 @@ function GoalsList({ currentUser }) {
           <p>No goals found. {isManager ? 'Add one to get started.' : 'Set one to track your progress.'}</p>
         </div>
       ) : (
-        <div className="perf-card-grid">
-          {goals.map((goal) => (
-            <GoalCard
-              key={goal._id}
-              goal={goal}
-              isManager={isManager}
-              onEdit={() => setFormGoal(goal)}
-              onDelete={() => handleDelete(goal)}
-            />
-          ))}
-        </div>
+        <LoadingRegion loading={loading} label="Updating goals">
+          <div className="perf-card-grid">
+            {goals.map((goal) => (
+              <GoalCard key={goal._id} goal={goal} isManager={isManager}
+                onEdit={() => setFormGoal(goal)} onDelete={() => handleDelete(goal)} />
+            ))}
+          </div>
+          <ServerPagination page={page} pageSize={pageSize} total={total} label="goals"
+            onPageChange={setPage} onPageSizeChange={(size) => { setPage(1); setPageSize(size) }} />
+        </LoadingRegion>
       )}
 
       {formGoal !== undefined ? (
         <GoalForm
           goal={formGoal}
-          employees={employees}
           isManager={isManager}
           onClose={() => setFormGoal(undefined)}
           onSaved={() => {

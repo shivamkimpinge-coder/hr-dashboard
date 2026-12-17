@@ -13,6 +13,7 @@ export const NOTIFICATION_TYPES = [
   { key: 'Announcement', label: 'Announcements', tone: 'indigo' },
   { key: 'Birthday', label: 'Birthdays', tone: 'amber' },
   { key: 'Asset', label: 'Asset charges', tone: 'red' },
+  { key: 'Chat', label: 'Messages', tone: 'blue' },
   { key: 'System', label: 'System', tone: 'gray' },
 ]
 

@@ -3,7 +3,18 @@ import toast from 'react-hot-toast'
 import useApi from '../../../hooks/useApi'
 
 const CODE_LENGTH = 6
-const RESEND_COOLDOWN_SECONDS = 60
+const RESEND_COOLDOWN_SECONDS = 120
+const remainingSeconds = (deadline) => Math.max(0, Math.ceil((deadline - performance.now()) / 1000))
+const formatCountdown = (seconds) => `${String(Math.floor(seconds / 60)).padStart(2, '0')}:${String(seconds % 60).padStart(2, '0')}`
+const expiryDeadlineFrom = (info) => {
+  const expiresAt = Date.parse(info?.expiresAt)
+  const serverTime = Date.parse(info?.serverTime)
+  // Use the server's own times, then count elapsed time locally. A browser
+  // clock in another timezone or set incorrectly cannot alter OTP validity.
+  return Number.isFinite(expiresAt) && Number.isFinite(serverTime)
+    ? performance.now() + Math.max(0, expiresAt - serverTime)
+    : null
+}
 
 // The 6-digit entry grid + resend/verify logic, shared by Setup2FA (post
 // signup) and Login (every-login OTP gate) — both send a code to a known
@@ -23,13 +34,21 @@ function OtpCodeEntry({
   // the account being signed into, so two accounts that happen to share a
   // destination (e.g. the same phone number) can't satisfy each other's gate.
   accountEmail,
+  expiryInfo,
 }) {
   const { sendOtp, verifyOtp } = useApi()
   const [digits, setDigits] = useState(Array(CODE_LENGTH).fill(''))
   const [verifying, setVerifying] = useState(false)
   const [resending, setResending] = useState(false)
   const [error, setError] = useState('')
-  const [cooldown, setCooldown] = useState(RESEND_COOLDOWN_SECONDS)
+  const [resendDeadline, setResendDeadline] = useState(() => expiryDeadlineFrom(expiryInfo) ?? performance.now() + RESEND_COOLDOWN_SECONDS * 1000)
+  const [cooldown, setCooldown] = useState(() => remainingSeconds(expiryDeadlineFrom(expiryInfo) ?? performance.now() + RESEND_COOLDOWN_SECONDS * 1000))
+  const [expiryDeadline, setExpiryDeadline] = useState(() => expiryDeadlineFrom(expiryInfo))
+  const [expiresIn, setExpiresIn] = useState(() => {
+    const deadline = expiryDeadlineFrom(expiryInfo)
+    return deadline === null ? null : remainingSeconds(deadline)
+  })
+  const isExpired = expiresIn === 0
   const inputRefs = useRef([])
 
   useEffect(() => {
@@ -37,13 +56,13 @@ function OtpCodeEntry({
   }, [])
 
   useEffect(() => {
-    if (cooldown <= 0) return
-    const timer = setInterval(() => setCooldown((prev) => (prev > 0 ? prev - 1 : 0)), 1000)
+    const tick = () => {
+      setCooldown(remainingSeconds(resendDeadline))
+      if (expiryDeadline !== null) setExpiresIn(remainingSeconds(expiryDeadline))
+    }
+    const timer = setInterval(tick, 1000)
     return () => clearInterval(timer)
-    // Re-armed only when the countdown transitions idle<->running (resend
-    // resets it to RESEND_COOLDOWN_SECONDS), not on every tick — otherwise
-    // this would tear down and recreate the interval once a second forever.
-  }, [cooldown > 0])
+  }, [resendDeadline, expiryDeadline])
 
   const code = digits.join('')
   const isComplete = code.length === CODE_LENGTH
@@ -105,7 +124,7 @@ function OtpCodeEntry({
 
   const handleVerify = async (event) => {
     event.preventDefault()
-    if (!isComplete || verifying) return
+    if (!isComplete || verifying || isExpired) return
 
     setVerifying(true)
     setError('')
@@ -115,6 +134,7 @@ function OtpCodeEntry({
       await onVerified?.()
     } catch (err) {
       setError(err.message || 'Verification failed.')
+      if (expiryDeadline !== null && /expired or not found/i.test(err.message || '')) setExpiresIn(0)
       setDigits(Array(CODE_LENGTH).fill(''))
       inputRefs.current[0]?.focus()
     } finally {
@@ -127,9 +147,13 @@ function OtpCodeEntry({
     setResending(true)
     setError('')
     try {
-      await sendOtp({ channel, destination, accountEmail })
+      const sent = await sendOtp({ channel, destination, accountEmail })
       setDigits(Array(CODE_LENGTH).fill(''))
-      setCooldown(RESEND_COOLDOWN_SECONDS)
+      const deadline = expiryDeadlineFrom(sent)
+      setExpiryDeadline(deadline)
+      setExpiresIn(deadline === null ? null : remainingSeconds(deadline))
+      setResendDeadline(deadline ?? performance.now() + RESEND_COOLDOWN_SECONDS * 1000)
+      setCooldown(deadline === null ? RESEND_COOLDOWN_SECONDS : remainingSeconds(deadline))
       inputRefs.current[0]?.focus()
       toast.success(`Verification code resent to ${destination}.`)
     } catch (err) {
@@ -152,6 +176,11 @@ function OtpCodeEntry({
           </>
         ) : null}
       </p>
+
+      {expiresIn !== null ? (
+        isExpired ? <p className="field-error" role="status">This code has expired. Request a new code.</p>
+          : <p className="form-hint">Code expires in {formatCountdown(expiresIn)}.</p>
+      ) : null}
 
       <form className="auth-form" onSubmit={handleVerify}>
         <div className="auth-otp-row" onPaste={handlePaste}>
@@ -180,11 +209,12 @@ function OtpCodeEntry({
         <p className="form-hint">
           Didn&apos;t get a code?{' '}
           <button type="button" className="auth-text-btn auth-resend-btn" onClick={handleResend} disabled={cooldown > 0 || resending}>
-            {cooldown > 0 ? `Resend in ${cooldown}s` : resending ? 'Resending...' : 'Resend code'}
+            {cooldown > 0 ? `Resend in ${formatCountdown(cooldown)}` : resending ? 'Resending...' : 'Resend code'}
           </button>
         </p>
 
-        <button type="submit" className="auth-submit-btn" disabled={!isComplete || verifying}>
+        <button type="submit" className="auth-submit-btn" disabled={!isComplete || verifying || isExpired} aria-busy={verifying}>
+          {verifying ? <span className="app-loading-spinner app-button-spinner" aria-hidden="true" /> : null}
           {verifying ? 'Verifying...' : 'Verify & Continue'}
         </button>
       </form>

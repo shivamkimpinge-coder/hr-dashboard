@@ -101,8 +101,9 @@ function Signup({ onSignupSuccess }) {
         >
           <p className="form-hint">Please enter the company code provided by your company Admin or HR.</p>
 
-          <button type="submit" className="auth-submit-btn" disabled={loading}>
-            {loading ? 'Submitting...' : 'Create Account'}
+          <button type="submit" className="auth-submit-btn" disabled={loading} aria-busy={loading}>
+            {loading ? <span className="app-loading-spinner app-button-spinner" aria-hidden="true" /> : null}
+          {loading ? 'Submitting...' : 'Create Account'}
           </button>
         </CommonForm>
 

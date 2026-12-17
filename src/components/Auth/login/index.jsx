@@ -31,6 +31,7 @@ function Login({ onLoginSuccess, onForgotPassword }) {
   const [pendingCredentials, setPendingCredentials] = useState(null)
   const [otpChannel, setOtpChannel] = useState('email')
   const [otpDestination, setOtpDestination] = useState('')
+  const [otpExpiry, setOtpExpiry] = useState(null)
 
   const {
     register,
@@ -80,10 +81,11 @@ function Login({ onLoginSuccess, onForgotPassword }) {
 
       if (data.requiresOtp) {
         try {
-          await sendOtp({ channel: data.channel, destination: data.destination, accountEmail: email })
+          const sent = await sendOtp({ channel: data.channel, destination: data.destination, accountEmail: email })
           setPendingCredentials({ email, password })
           setOtpChannel(data.channel)
           setOtpDestination(data.destination)
+          setOtpExpiry(sent)
           setOtpStep(true)
         } catch (err) {
           toast.error(err.message || 'Failed to send verification code.')
@@ -106,7 +108,7 @@ function Login({ onLoginSuccess, onForgotPassword }) {
     try {
       const data = await login(pendingCredentials)
       if (data.requiresOtp) {
-        // Shouldn't happen right after a successful verify, but the 10-minute
+        // Shouldn't happen right after a successful verify, but the two-minute
         // window could in principle have just elapsed — fail safely rather
         // than looping.
         toast.error('Verification expired. Please sign in again.')
@@ -136,6 +138,7 @@ function Login({ onLoginSuccess, onForgotPassword }) {
               destination={otpDestination}
               channel={otpChannel}
               accountEmail={pendingCredentials?.email}
+              expiryInfo={otpExpiry}
               onChangeMethod={handleBackToSignIn}
               changeMethodLabel="Back to Sign In"
               onVerified={handleOtpVerified}
@@ -186,8 +189,9 @@ function Login({ onLoginSuccess, onForgotPassword }) {
                 </button>
               </div>
 
-              <button type="submit" className="auth-submit-btn" disabled={loading}>
-                {loading ? 'Signing In...' : 'Sign In'}
+              <button type="submit" className="auth-submit-btn" disabled={loading} aria-busy={loading}>
+                {loading ? <span className="app-loading-spinner app-button-spinner" aria-hidden="true" /> : null}
+          {loading ? 'Signing In...' : 'Sign In'}
               </button>
             </CommonForm>
           </>

@@ -83,6 +83,8 @@ textarea.ar-input { resize:vertical; }
 .ar-modal-foot--stack { flex-direction:column; } .ar-modal-foot--stack .ar-btn { width:100%; }
 
 .ar-form-grid { display:grid; grid-template-columns:1fr 1fr; gap:14px; }
+.ar-form-grid > .employee-search-filter { grid-column:1 / -1; }
+.ar-form-grid .employee-search-box input { border-color:#d8d5cf; border-radius:10px; }
 .ar-span2 { grid-column:1 / -1; }
 .ar-field { display:flex; flex-direction:column; gap:6px; }
 .ar-field > span { font-size:.84rem; font-weight:600; }

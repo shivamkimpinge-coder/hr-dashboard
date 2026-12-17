@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
+import { LoadingState } from '../../../utils/Loading/LoadingState'
 import { isManagerRole } from '../../../utils/roles'
 import SectionTabs from '../../../utils/SectionTabs/sectionTabs'
 import useApi from '../../../hooks/useApi'
@@ -177,7 +178,7 @@ function AttendanceReports({ currentUser }) {
 
       <div className="table-responsive">
         {loading ? (
-          <p>Loading attendance...</p>
+          <LoadingState variant="table" label="Loading attendance reports" rows={5} />
         ) : period === 'daily' ? (
           <table className="table table-dark table-hover align-middle mb-0">
             <thead>

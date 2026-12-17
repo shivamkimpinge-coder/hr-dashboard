@@ -7,6 +7,8 @@ import SectionTabs from '../../../utils/SectionTabs/sectionTabs'
 import CommonForm from '../../../utils/Form/commonform'
 
 import useApi from '../../../hooks/useApi'
+import { LoadingState } from '../../../utils/Loading/LoadingState'
+import EmployeeSearchFilter from '../../../utils/EmployeeSearchFilter'
 
 import {
   MONTHS,
@@ -18,10 +20,11 @@ import {
 
 function GenerateSalary() {
   const navigate = useNavigate()
-  const { listEmployees, getSalaryStructure, generateSalary } = useApi()
+  const { getSalaryStructure, generateSalary } = useApi()
 
-  const [employees, setEmployees] = useState([])
+  const [employeeError, setEmployeeError] = useState(false)
   const [structureMissing, setStructureMissing] = useState(false)
+  const [loadingStructure, setLoadingStructure] = useState(false)
 
   const {
     register,
@@ -32,22 +35,21 @@ function GenerateSalary() {
     formState: { errors, isSubmitting },
   } = useForm({ mode: 'onTouched', defaultValues: emptyGenerateForm })
 
-  useEffect(() => {
-    listEmployees({ limit: 200 })
-      .then((data) => setEmployees(data.employees || []))
-      .catch(() => {})
-  }, [listEmployees])
-
   const employeeId = watch('employeeId')
 
   useEffect(() => {
+    for (const field of ['basicSalary', 'hra', 'allowance', 'bonus', 'pf', 'tax', 'deduction']) {
+      setValue(field, '')
+    }
     if (!employeeId) {
       setStructureMissing(false)
+      setLoadingStructure(false)
       return
     }
 
     let cancelled = false
     setStructureMissing(false)
+    setLoadingStructure(true)
 
     getSalaryStructure(employeeId)
       .then((data) => {
@@ -64,8 +66,11 @@ function GenerateSalary() {
       .catch((error) => {
         if (!cancelled && error.status === 404) {
           setStructureMissing(true)
+        } else if (!cancelled) {
+          toast.error(error.message)
         }
       })
+      .finally(() => { if (!cancelled) setLoadingStructure(false) })
 
     return () => {
       cancelled = true
@@ -76,6 +81,8 @@ function GenerateSalary() {
   const previewNet = useMemo(() => computeNetSalary(values), [values])
 
   const onSubmit = async (formData) => {
+    if (!formData.employeeId) { setEmployeeError(true); return }
+    if (loadingStructure) return
     try {
       const { payroll } = await generateSalary(formData)
       toast.success('Salary generated successfully.')
@@ -87,20 +94,6 @@ function GenerateSalary() {
   }
 
   const periodFields = [
-    {
-      name: 'employeeId',
-      label: 'Employee',
-      id: 'gen-employeeId',
-      type: 'select',
-      rules: { required: 'Please select an employee' },
-      options: [
-        { value: '', label: 'Select an employee...' },
-        ...employees.map((employee) => ({
-          value: employee.employeeId,
-          label: `${employee.employeeId} — ${employee.name}`,
-        })),
-      ],
-    },
     {
       name: 'month',
       label: 'Month',
@@ -141,6 +134,10 @@ function GenerateSalary() {
           No saved salary structure for this employee — fill in the amounts below to generate a one-off payslip.
         </div>
       ) : null}
+      {loadingStructure ? <LoadingState variant="inline" label="Loading salary structure" /> : null}
+
+      <EmployeeSearchFilter id="gen-employeeId" label="Employee" allowAll={false} value={employeeId} onChange={(value) => { setValue('employeeId', value, { shouldValidate: true }); setEmployeeError(false) }} />
+      {employeeError ? <p className="field-error" role="alert">Please select an employee.</p> : null}
 
       <CommonForm
         formClassName="employee-form"
@@ -159,7 +156,7 @@ function GenerateSalary() {
           <strong>{formatCurrency(previewNet)}</strong>
         </div>
         <div className="action-row">
-          <Button type="submit" disabled={isSubmitting}>
+          <Button type="submit" loading={isSubmitting} disabled={loadingStructure}>
             {isSubmitting ? 'Generating...' : 'Generate Salary'}
           </Button>
         </div>

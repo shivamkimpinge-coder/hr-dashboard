@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react'
+import { LoadingState } from '../../utils/Loading/LoadingState'
 import axios from 'axios'
 import { getToken } from '../../hooks/useApi'
 import RatingStars from './RatingStars'
@@ -55,7 +56,7 @@ function GoogleReviews() {
     return () => controller.abort()
   }, [])
 
-  if (loading) return <div className="rv-page"><p className="rv-loading">Loading Google reviews...</p></div>
+  if (loading) return <div className="rv-page"><LoadingState label="Loading Google reviews" rows={3} /></div>
   if (error) return <div className="rv-page"><div className="rv-error">{error}</div></div>
 
   return (

@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
+import { LoadingState } from '../../utils/Loading/LoadingState'
 import toast from 'react-hot-toast'
 import useApi from '../../hooks/useApi'
 import useEmployeeDirectory from '../../utils/Performance/useEmployeeDirectory'
@@ -191,7 +192,7 @@ function ReviewsDashboard({ currentUser }) {
       {error ? <div className="rv-error">{error}</div> : null}
 
       {loading ? (
-        <p className="rv-loading">Loading reviews...</p>
+        <LoadingState label="Loading reviews" rows={4} />
       ) : list.length === 0 ? (
         <div className="rv-empty">
           <span className="rv-empty-icon">★</span>

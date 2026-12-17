@@ -1,4 +1,6 @@
-import { useCallback, useEffect, useMemo, useState } from 'react'
+import ServerPagination from '../../../utils/Pagination/ServerPagination'
+import { LoadingRegion, LoadingState } from '../../../utils/Loading/LoadingState'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { isManagerRole } from '../../../utils/roles'
 import toast from 'react-hot-toast'
 import Button from '../../../utils/Button/button'
@@ -34,42 +36,53 @@ function TaskCard({ task, onOpen, onDragStart }) {
 
 function TaskBoard({ currentUser }) {
   const isManager = isManagerRole(currentUser)
-  const { listEmployees, listTasks, getMyTasks, updateTask } = useApi()
+  const { listTasks, getMyTasks, updateTask } = useApi()
 
+  const requestId = useRef(0)
   const [tasks, setTasks] = useState([])
+  const [pages, setPages] = useState(() => Object.fromEntries(TASK_STATUSES.map(status => [status, 1])))
+  const [pageSize, setPageSize] = useState(10)
+  const [totals, setTotals] = useState({})
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState('')
-  const [employees, setEmployees] = useState([])
   const [assigneeFilter, setAssigneeFilter] = useState('')
   const [draggingId, setDraggingId] = useState(null)
   const [formTask, setFormTask] = useState(undefined)
   const [openTaskId, setOpenTaskId] = useState(null)
 
   const refresh = useCallback(async () => {
+    const id = ++requestId.current
     setLoading(true)
     setError('')
     try {
-      const data = isManager
-        ? await listTasks({ assigneeId: assigneeFilter || undefined })
-        : await getMyTasks()
-      setTasks(data.tasks || [])
+      const lists = await Promise.all(TASK_STATUSES.map(status =>
+        isManager
+          ? listTasks({ status, page: pages[status], limit: pageSize, assigneeId: assigneeFilter || undefined })
+          : getMyTasks({ status, page: pages[status], limit: pageSize })
+      ))
+      if (id !== requestId.current) return
+      const nextPages = { ...pages }
+      let needsPageChange = false
+      TASK_STATUSES.forEach((status, index) => {
+        if (pages[status] > (lists[index].totalPages || 1)) {
+          nextPages[status] = lists[index].totalPages || 1
+          needsPageChange = true
+        }
+      })
+      if (needsPageChange) { setPages(nextPages); return }
+      setTasks(lists.flatMap(data => data.tasks || []))
+      setTotals(Object.fromEntries(TASK_STATUSES.map((status, index) => [status, lists[index].total || 0])))
     } catch (err) {
-      setError(err.message)
+      if (id === requestId.current) setError(err.message)
     } finally {
-      setLoading(false)
+      if (id === requestId.current) setLoading(false)
     }
-  }, [isManager, assigneeFilter, listTasks, getMyTasks])
+  }, [isManager, assigneeFilter, pages, pageSize, listTasks, getMyTasks])
 
   useEffect(() => {
     refresh()
   }, [refresh])
 
-  useEffect(() => {
-    if (!isManager) return
-    listEmployees({ limit: 200 })
-      .then((data) => setEmployees(data.employees || []))
-      .catch(() => {})
-  }, [isManager, listEmployees])
 
   const openTask = useMemo(() => tasks.find((task) => task._id === openTaskId) || null, [tasks, openTaskId])
 
@@ -98,17 +111,17 @@ function TaskBoard({ currentUser }) {
       {isManager ? (
         <EmployeeSearchFilter
           id="task-employee-filter"
-          employees={employees}
           value={assigneeFilter}
-          onChange={setAssigneeFilter}
+          onChange={(value) => { setPages(Object.fromEntries(TASK_STATUSES.map(status => [status, 1]))); setAssigneeFilter(value) }}
         />
       ) : null}
 
       {error ? <div className="feedback-banner feedback-banner-error">{error}</div> : null}
 
-      {loading ? (
-        <p className="form-hint">Loading tasks...</p>
+      {loading && tasks.length === 0 ? (
+        <LoadingState label="Loading task board" rows={3} />
       ) : (
+        <LoadingRegion loading={loading} label="Updating tasks">
         <div className="kanban-board">
           {TASK_STATUSES.map((status) => (
             <div
@@ -119,27 +132,27 @@ function TaskBoard({ currentUser }) {
             >
               <div className="kanban-column-header">
                 <h4>{status}</h4>
-                <span className="pill pill-muted">{tasks.filter((task) => task.status === status).length}</span>
+                <span className="pill pill-muted">{totals[status] || 0}</span>
               </div>
               <div className="kanban-column-body">
-                {tasks
-                  .filter((task) => task.status === status)
-                  .map((task) => (
-                    <TaskCard key={task._id} task={task} onOpen={setOpenTaskId} onDragStart={setDraggingId} />
-                  ))}
-                {tasks.filter((task) => task.status === status).length === 0 ? (
-                  <p className="form-hint">No tasks here.</p>
-                ) : null}
+                {tasks.filter(task => task.status === status).map(task => (
+                  <TaskCard key={task._id} task={task} onOpen={setOpenTaskId} onDragStart={setDraggingId} />
+                ))}
+                {!totals[status] ? <p className="form-hint">No tasks here.</p> : null}
               </div>
+              <ServerPagination page={pages[status]} pageSize={pageSize} total={totals[status] || 0}
+                label={`${status} tasks`}
+                onPageChange={(next) => setPages(current => ({ ...current, [status]: next }))}
+                onPageSizeChange={(size) => { setPageSize(size); setPages(Object.fromEntries(TASK_STATUSES.map(item => [item, 1]))) }} />
             </div>
           ))}
         </div>
+        </LoadingRegion>
       )}
 
       {formTask !== undefined ? (
         <TaskForm
           task={formTask}
-          employees={employees}
           currentUser={currentUser}
           onClose={() => setFormTask(undefined)}
           onSaved={() => {

@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react'
+import { LoadingState } from '../../../utils/Loading/LoadingState'
 import toast from 'react-hot-toast'
 import Button from '../../../utils/Button/button'
 import useApi from '../../../hooks/useApi'
@@ -37,7 +38,7 @@ function CompanyCodeCard() {
             </button>
           </div>
         ) : (
-          <p className="form-hint">Loading...</p>
+          <LoadingState variant="inline" label="Loading company code" />
         )}
       </div>
     </div>

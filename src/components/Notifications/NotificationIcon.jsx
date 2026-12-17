@@ -1,5 +1,5 @@
 import {
-  Cake, CalendarDays, Clock, Info, ListChecks, Megaphone, Package, Target, TrendingUp, Wallet,
+  Cake, CalendarDays, Clock, Info, ListChecks, Megaphone, MessageCircle, Package, Target, TrendingUp, Wallet,
 } from 'lucide-react'
 import { typeMeta } from '../../utils/Notifictions/notificationStore'
 
@@ -14,6 +14,7 @@ const ICONS = {
   Announcement: Megaphone,
   Birthday: Cake,
   Asset: Package,
+  Chat: MessageCircle,
   System: Info,
 }
 

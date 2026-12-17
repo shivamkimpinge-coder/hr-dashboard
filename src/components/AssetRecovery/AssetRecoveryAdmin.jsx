@@ -1,7 +1,8 @@
-import { useCallback, useEffect, useMemo, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import toast from 'react-hot-toast'
 import useApi from '../../hooks/useApi'
-import useEmployeeDirectory from '../../utils/Performance/useEmployeeDirectory'
+import ServerPagination from '../../utils/Pagination/ServerPagination'
+import { LoadingRegion, LoadingState } from '../../utils/Loading/LoadingState'
 import ArStats from './ArStats'
 import ChargeTable from './ChargeTable'
 import ChargeFormModal from './ChargeFormModal'
@@ -22,11 +23,16 @@ function AssetRecoveryAdmin({ currentUser }) {
     listAssetRecoveries, getAssetSummary, listAssetTransactions, createAssetRecovery, updateAssetRecovery,
     approveAssetRecovery, rejectAssetRecovery, resolveAssetDispute, refundAssetRecovery, uploadAssetEvidence, downloadAssetEvidence,
   } = useApi()
-  const { employees } = useEmployeeDirectory(currentUser)
   const myId = currentUser?.id || currentUser?._id
   const isAdmin = currentUser?.role === 'Admin'
 
+  const requestId = useRef(0)
   const [charges, setCharges] = useState([])
+  const [page, setPage] = useState(1)
+  const [pageSize, setPageSize] = useState(10)
+  const [total, setTotal] = useState(0)
+  const [counts, setCounts] = useState({})
+  const [searchTerm, setSearchTerm] = useState('')
   const [summary, setSummary] = useState(null)
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState('')
@@ -37,18 +43,28 @@ function AssetRecoveryAdmin({ currentUser }) {
   const [selectedId, setSelectedId] = useState(null)
   const [transactions, setTransactions] = useState([])
 
+  useEffect(() => {
+    const timer = setTimeout(() => { setPage(1); setSearchTerm(search.trim()) }, 300)
+    return () => clearTimeout(timer)
+  }, [search])
+
   const load = useCallback(async () => {
+    const id = ++requestId.current
     try {
-      const [list, stats] = await Promise.all([listAssetRecoveries(), getAssetSummary()])
+      const [list, stats] = await Promise.all([listAssetRecoveries({ tab, payment: payment || undefined, q: searchTerm || undefined, page, limit: pageSize }), getAssetSummary()])
+      if (id !== requestId.current) return
+      if (page > (list.totalPages || 1)) { setPage(list.totalPages || 1); return }
       setCharges(list.recoveries || [])
+      setTotal(list.total || 0)
+      setCounts(list.counts || {})
       setSummary(stats.summary || null)
       setError('')
     } catch (err) {
-      setError(err.message)
+      if (id === requestId.current) setError(err.message)
     } finally {
-      setLoading(false)
+      if (id === requestId.current) setLoading(false)
     }
-  }, [listAssetRecoveries, getAssetSummary])
+  }, [listAssetRecoveries, getAssetSummary, tab, payment, searchTerm, page, pageSize])
 
   useEffect(() => {
     load()
@@ -89,19 +105,6 @@ function AssetRecoveryAdmin({ currentUser }) {
       { label: 'Outstanding', value: formatMoney(s.outstanding), icon: '💳', tone: 'red', hint: `${s.overdue ?? 0} overdue` },
     ]
   }, [summary])
-
-  const counts = useMemo(() => Object.fromEntries(TABS.map((t) => [t.id, charges.filter(t.test).length])), [charges])
-
-  const list = useMemo(() => {
-    const q = search.trim().toLowerCase()
-    const test = TABS.find((t) => t.id === tab).test
-    return charges.filter(
-      (c) =>
-        test(c) &&
-        (!payment || c.paymentStatus === payment) &&
-        (!q || [c.requestNumber, c.employeeName, c.employeeId, c.assetName, c.assetId].join(' ').toLowerCase().includes(q))
-    )
-  }, [charges, tab, search, payment])
 
   const act = async (fn, message) => {
     try {
@@ -188,15 +191,15 @@ function AssetRecoveryAdmin({ currentUser }) {
 
       <nav className="ar-tabs" role="tablist">
         {TABS.map((t) => (
-          <button key={t.id} type="button" role="tab" aria-selected={tab === t.id} className={`ar-tab${tab === t.id ? ' is-active' : ''}`} onClick={() => setTab(t.id)}>
-            {t.label} <span className="ar-count">{counts[t.id]}</span>
+          <button key={t.id} type="button" role="tab" aria-selected={tab === t.id} className={`ar-tab${tab === t.id ? ' is-active' : ''}`} onClick={() => { setPage(1); setTab(t.id) }}>
+            {t.label} <span className="ar-count">{counts[t.id] ?? 0}</span>
           </button>
         ))}
       </nav>
 
       <div className="ar-filters">
         <input className="ar-input ar-search" type="search" placeholder="Search by employee, asset or request ID…" value={search} onChange={(e) => setSearch(e.target.value)} aria-label="Search" />
-        <select className="ar-input" value={payment} onChange={(e) => setPayment(e.target.value)} aria-label="Payment status">
+        <select className="ar-input" value={payment} onChange={(e) => { setPage(1); setPayment(e.target.value) }} aria-label="Payment status">
           <option value="">All payment statuses</option>
           {PAYMENT_STATUSES.map((s) => <option key={s}>{s}</option>)}
         </select>
@@ -204,20 +207,25 @@ function AssetRecoveryAdmin({ currentUser }) {
 
       {error ? <div className="ar-error">{error}</div> : null}
 
-      {loading ? (
-        <p className="ar-loading">Loading recovery records...</p>
-      ) : list.length === 0 ? (
-        <div className="ar-empty"><span>📦</span><h4>No records found</h4><p>{charges.length ? 'Try a different tab or clear the filters.' : 'Create the first recovery charge to get started.'}</p></div>
+      {loading && charges.length === 0 ? (
+        <LoadingState variant="table" label="Loading recovery records" rows={6} />
+      ) : charges.length === 0 ? (
+        <div className="ar-empty"><span>📦</span><h4>No records found</h4><p>{total === 0 && counts.all ? 'Try a different tab or clear the filters.' : 'Create the first recovery charge to get started.'}</p></div>
       ) : (
+        <LoadingRegion loading={loading} label="Updating recovery records">
         <ChargeTable
-          charges={list}
+          charges={charges}
           onOpen={(c) => setSelectedId(c.id)}
           onApprove={(c) => (isOwnCharge(c) ? toast.error('You cannot approve a charge raised against yourself.') : act(() => approveAssetRecovery(c.id), 'Approved. The employee has been notified.'))}
           onReject={(c) => (isOwnCharge(c) ? toast.error('You cannot reject a charge raised against yourself.') : act(() => rejectAssetRecovery(c.id), 'Request rejected.'))}
         />
+        </LoadingRegion>
       )}
 
-      {form !== undefined ? <ChargeFormModal charge={form} employees={employees} onClose={() => setForm(undefined)} onSubmit={handleSubmit} /> : null}
+      <ServerPagination page={page} pageSize={pageSize} total={total} label="recovery records"
+        onPageChange={setPage} onPageSizeChange={(size) => { setPage(1); setPageSize(size) }} />
+
+      {form !== undefined ? <ChargeFormModal charge={form} onClose={() => setForm(undefined)} onSubmit={handleSubmit} /> : null}
       <ChargeDetailModal
         charge={selected}
         transactions={transactions}

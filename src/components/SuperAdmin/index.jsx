@@ -5,6 +5,7 @@ import Button from '../../utils/Button/button'
 import CommonForm from '../../utils/Form/commonform'
 import { IconChevronDown } from '../Layout/Sidebar/icons'
 import useApi from '../../hooks/useApi'
+import { LoadingRegion, TableLoadingRow } from '../../utils/Loading/LoadingState'
 
 function CreateCompanyModal({ onClose, onCreated }) {
   const { createCompany } = useApi()
@@ -304,6 +305,7 @@ function SuperAdminDashboard() {
 
       {error ? <div className="feedback-banner feedback-banner-error">{error}</div> : null}
 
+      <LoadingRegion loading={loading && companies.length > 0} label="Updating companies">
       <div className="table-responsive">
         <table className="table table-dark table-hover align-middle mb-0">
           <thead>
@@ -317,8 +319,8 @@ function SuperAdminDashboard() {
             </tr>
           </thead>
           <tbody>
-            {loading ? (
-              <tr><td colSpan={6}>Loading companies...</td></tr>
+            {loading && companies.length === 0 ? (
+              <TableLoadingRow columns={6} label="Loading companies" />
             ) : companies.length === 0 ? (
               <tr><td colSpan={6}>No companies yet — create the first one.</td></tr>
             ) : (
@@ -354,6 +356,7 @@ function SuperAdminDashboard() {
           </tbody>
         </table>
       </div>
+      </LoadingRegion>
 
       {showCreate ? <CreateCompanyModal onClose={() => setShowCreate(false)} onCreated={refresh} /> : null}
       {assignTarget ? (

@@ -102,7 +102,7 @@ function ApplyLeave({ currentUser }) {
         ) : null}
 
         <div className="action-row">
-          <Button type="submit" disabled={isSubmitting}>
+          <Button type="submit" loading={isSubmitting}>
             {isSubmitting ? 'Submitting...' : 'Submit Request'}
           </Button>
         </div>

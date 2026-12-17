@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import { Link, Outlet, useNavigate, useOutletContext, useSearchParams } from 'react-router-dom'
 import toast from 'react-hot-toast'
 import Button from '../../../utils/Button/button'
@@ -36,70 +36,6 @@ const HEADCOUNT_RANGES = [
   { value: 'quarterly', label: 'Quarterly' },
   { value: 'annually', label: 'Annually' },
 ]
-
-const MONTH_LABELS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec']
-
-function buildRangeBuckets(range) {
-  const now = new Date()
-  const buckets = []
-
-  if (range === 'annually') {
-    for (let i = 4; i >= 0; i -= 1) {
-      const year = now.getFullYear() - i
-      buckets.push({ key: `${year}`, label: `${year}` })
-    }
-  } else if (range === 'quarterly') {
-    for (let i = 7; i >= 0; i -= 1) {
-      const d = new Date(now.getFullYear(), now.getMonth() - i * 3, 1)
-      const quarter = Math.floor(d.getMonth() / 3) + 1
-      buckets.push({ key: `${d.getFullYear()}-Q${quarter}`, label: `Q${quarter} '${String(d.getFullYear()).slice(2)}` })
-    }
-  } else {
-    for (let i = 11; i >= 0; i -= 1) {
-      const d = new Date(now.getFullYear(), now.getMonth() - i, 1)
-      buckets.push({ key: `${d.getFullYear()}-${d.getMonth()}`, label: MONTH_LABELS[d.getMonth()] })
-    }
-  }
-
-  return buckets
-}
-
-const joinedDate = (employee) => {
-  if (!employee.joiningDate) return null
-  const d = new Date(employee.joiningDate)
-  return Number.isNaN(d.getTime()) ? null : d
-}
-
-function buildHeadcountTrend(employees, range) {
-  const now = new Date()
-  const buckets = buildRangeBuckets(range)
-
-  return buckets.map((bucket, index) => {
-    let cutoff
-    if (range === 'annually') {
-      cutoff = new Date(now.getFullYear() - (buckets.length - 1 - index) + 1, 0, 0, 23, 59, 59)
-    } else if (range === 'quarterly') {
-      const d = new Date(now.getFullYear(), now.getMonth() - (buckets.length - 1 - index) * 3, 1)
-      const quarterEndMonth = Math.floor(d.getMonth() / 3) * 3 + 3
-      cutoff = new Date(d.getFullYear(), quarterEndMonth, 0, 23, 59, 59)
-    } else {
-      const d = new Date(now.getFullYear(), now.getMonth() - (buckets.length - 1 - index), 1)
-      cutoff = new Date(d.getFullYear(), d.getMonth() + 1, 0, 23, 59, 59)
-    }
-
-    const headcount = employees.filter((employee) => {
-      const joined = joinedDate(employee)
-      return joined && joined <= cutoff
-    }).length
-
-    return { label: bucket.label, headcount }
-  })
-
-    .map((bucket, index, all) => ({
-      ...bucket,
-      hires: index === 0 ? 0 : Math.max(0, bucket.headcount - all[index - 1].headcount),
-    }))
-}
 
 function useLiveClock() {
   const [now, setNow] = useState(() => new Date())
@@ -417,7 +353,9 @@ function EmployeeOverview({ currentUser }) {
   const [todayRecord, setTodayRecord] = useState(null)
   const [monthPresentCount, setMonthPresentCount] = useState(0)
   const [tasks, setTasks] = useState([])
+  const [taskStats, setTaskStats] = useState({ openTasks: 0, dueSoonTasks: 0 })
   const [leaves, setLeaves] = useState([])
+  const [pendingLeaveCount, setPendingLeaveCount] = useState(0)
   const [loading, setLoading] = useState(true)
   const [submitting, setSubmitting] = useState(false)
 
@@ -426,13 +364,15 @@ function EmployeeOverview({ currentUser }) {
   const refresh = useCallback(async () => {
     setLoading(true)
     try {
-      const [attendanceData, taskData, leaveData] = await Promise.all([getMyAttendance(), getMyTasks(), getMyLeaves()])
+      const [attendanceData, taskData, leaveData, pendingData] = await Promise.all([getMyAttendance(), getMyTasks({ openOnly: true, limit: 10 }), getMyLeaves({ limit: 4 }), getMyLeaves({ status: 'Pending', limit: 1 })])
       const history = attendanceData.attendance || []
       setTodayRecord(history.find((item) => item.date === todayKey) || null)
       const monthPrefix = todayKey.slice(0, 7)
       setMonthPresentCount(history.filter((item) => item.date.startsWith(monthPrefix) && item.status === 'Present').length)
       setTasks(taskData.tasks || [])
+      setTaskStats(taskData.stats || { openTasks: 0, dueSoonTasks: 0 })
       setLeaves(leaveData.leaves || [])
+      setPendingLeaveCount(pendingData.total || 0)
     } catch {
     } finally {
       setLoading(false)
@@ -471,13 +411,8 @@ function EmployeeOverview({ currentUser }) {
     }
   }
 
-  const openTasksCount = tasks.filter((task) => task.status !== TASK_STATUS.DONE).length
-  const dueSoonCutoff = new Date()
-  dueSoonCutoff.setDate(dueSoonCutoff.getDate() + 7)
-  const dueSoonCount = tasks.filter(
-    (task) => task.status !== TASK_STATUS.DONE && task.dueDate && new Date(task.dueDate) <= dueSoonCutoff
-  ).length
-  const pendingLeaveCount = leaves.filter((leave) => leave.status === 'Pending').length
+  const openTasksCount = taskStats.openTasks
+  const dueSoonCount = taskStats.dueSoonTasks
 
   const stats = [
     { label: 'Open Tasks', value: openTasksCount, trend: 'Assigned to you', to: '/dashboard/tasks' },
@@ -604,6 +539,10 @@ function OverviewContent({
   stats,
   loading,
   headcountSeries,
+  workforce,
+  statsLoading,
+  statsError,
+  retryStats,
   headcountRange,
   onHeadcountRangeChange,
   pendingLeaves,
@@ -618,12 +557,7 @@ function OverviewContent({
     <>
       <section className="row g-3">
         <div className="col-lg-12">
-          <div className="page-head">
-            <DashboardGreeting currentUser={currentUser} subtitle="Here’s what’s happening with your team today." />
-            <Button variant="secondary" to="/dashboard/employees">
-              View all employees
-            </Button>
-          </div>
+          <DashboardGreeting currentUser={currentUser} subtitle="Here’s what’s happening with your team today." />
         </div>
       </section>
 
@@ -646,7 +580,7 @@ function OverviewContent({
         <div className="col-lg-12">
           <div className="panel chart-card">
             <div className="panel-heading chart-card-head">
-              <h3>Headcount</h3>
+              <div><h3>Workforce growth</h3><p className="headcount-description">Team size and new hires over time</p></div>
               <div className="range-toggle">
                 {HEADCOUNT_RANGES.map((option) => (
                   <button
@@ -661,7 +595,17 @@ function OverviewContent({
                 ))}
               </div>
             </div>
-            <HeadcountChart data={headcountSeries} />
+            {statsLoading ? <p role="status" className="headcount-feedback">Loading workforce data…</p>
+              : statsError ? <div role="alert" className="headcount-feedback"><p>{statsError}</p><Button variant="secondary" onClick={retryStats}>Try again</Button></div>
+              : <>
+                <div className="headcount-coverage">
+                  <span><strong>{workforce?.dated ?? 0}</strong> employees with recorded joining dates</span>
+                  <span>As of {workforce?.asOf}</span>
+                </div>
+                {workforce?.dated > 0 ? <HeadcountChart data={headcountSeries} /> : <p className="headcount-feedback">Add employee joining dates to see your workforce trend.</p>}
+                <p className="headcount-description">Based on the current employee roster and recorded joining dates. Includes active and inactive employees. Deleted records are excluded.</p>
+              </>}
+
           </div>
         </div>
       </section>
@@ -759,12 +703,15 @@ function OverviewContent({
 
 function DashboardLayout({ onLogout, currentUser, onProfileUpdate }) {
   const isManager = isManagerRole(currentUser)
+  const requestIds = useRef({ employees: 0, stats: 0, pending: 0, onLeave: 0 })
   const [searchParams] = useSearchParams()
   const employeeSearch = searchParams.get('search')?.trim() || ''
 
   const [employees, setEmployees] = useState([])
   const [statsData, setStatsData] = useState({ total: 0, active: 0, inactive: 0, newEmployees: 0 })
   const [loading, setLoading] = useState(true)
+  const [statsLoading, setStatsLoading] = useState(true)
+  const [statsError, setStatsError] = useState('')
   const [listError, setListError] = useState('')
   const [headcountRange, setHeadcountRange] = useState('monthly')
   const [pendingLeaves, setPendingLeaves] = useState([])
@@ -786,49 +733,59 @@ function DashboardLayout({ onLogout, currentUser, onProfileUpdate }) {
 
   const fetchEmployees = useCallback(
     async ({ silent = false } = {}) => {
+      const id = ++requestIds.current.employees
       if (!silent) setLoading(true)
       setListError('')
       try {
-        const params = { limit: 200 }
+        const params = { allPages: true }
         if (employeeSearch) params.search = employeeSearch
 
         const data = await listEmployees(params)
-        setEmployees(data.employees || [])
+        if (id === requestIds.current.employees) setEmployees(data.employees || [])
       } catch (error) {
         if (error.status === 401) {
           onLogout?.()
           return
         }
-        setListError(error.message)
+        if (id === requestIds.current.employees) setListError(error.message)
       } finally {
-        if (!silent) setLoading(false)
+        if (id === requestIds.current.employees) setLoading(false)
       }
     },
     [employeeSearch, listEmployees, onLogout]
   )
 
   const fetchStats = useCallback(async () => {
+    const id = ++requestIds.current.stats
+    setStatsLoading(true)
+    setStatsError('')
     try {
       const data = await getEmployeeStats()
-      setStatsData(data)
+      if (!data.workforce) throw new Error('Workforce data is unavailable. Please try again.')
+      if (id === requestIds.current.stats) setStatsData(data)
     } catch (error) {
       if (error.status === 401) onLogout?.()
+      if (id === requestIds.current.stats) setStatsError(error.message || 'Unable to load workforce data.')
+    } finally {
+      if (id === requestIds.current.stats) setStatsLoading(false)
     }
   }, [getEmployeeStats, onLogout])
 
   const fetchPendingLeaves = useCallback(async () => {
+    const id = ++requestIds.current.pending
     setPendingLoading(true)
     try {
       const data = await listLeaves({ status: 'Pending' })
-      setPendingLeaves(data.leaves || [])
+      if (id === requestIds.current.pending) setPendingLeaves(data.leaves || [])
     } catch (error) {
       if (error.status === 401) onLogout?.()
     } finally {
-      setPendingLoading(false)
+      if (id === requestIds.current.pending) setPendingLoading(false)
     }
   }, [listLeaves, onLogout])
 
   const fetchOnLeaveToday = useCallback(async () => {
+    const id = ++requestIds.current.onLeave
     try {
       const data = await listLeaves({ status: 'Approved' })
       const today = getDateKey()
@@ -837,13 +794,14 @@ function DashboardLayout({ onLogout, currentUser, onProfileUpdate }) {
         const end = getDateKey(new Date(leave.endDate))
         return start <= today && today <= end
       }).length
-      setOnLeaveToday(count)
+      if (id === requestIds.current.onLeave) setOnLeaveToday(count)
     } catch (error) {
       if (error.status === 401) onLogout?.()
     }
   }, [listLeaves, onLogout])
 
   useEffect(() => {
+    const ids = requestIds.current
     if (!isManager) {
       setLoading(false)
       setPendingLoading(false)
@@ -853,6 +811,9 @@ function DashboardLayout({ onLogout, currentUser, onProfileUpdate }) {
     fetchStats()
     fetchPendingLeaves()
     fetchOnLeaveToday()
+    return () => {
+      for (const key of Object.keys(ids)) ids[key] += 1
+    }
   }, [isManager, fetchEmployees, fetchStats, fetchPendingLeaves, fetchOnLeaveToday])
 
   const handleApproveLeave = async (leave) => {
@@ -860,6 +821,7 @@ function DashboardLayout({ onLogout, currentUser, onProfileUpdate }) {
       await approveLeave(leave._id)
       toast.success(`${leave.employeeName}'s leave approved.`)
       fetchPendingLeaves()
+      fetchOnLeaveToday()
     } catch (error) {
       toast.error(error.message)
     }
@@ -879,10 +841,10 @@ function DashboardLayout({ onLogout, currentUser, onProfileUpdate }) {
     { label: 'Total Employees', value: statsData.total, trend: 'All team members' },
     { label: 'Active Employees', value: statsData.active, trend: 'Currently active' },
     { label: 'On Leave', value: onLeaveToday, trend: 'Away today' },
-    { label: 'New Hires', value: statsData.newEmployees, trend: 'Joined this week' },
+    { label: 'New Hires', value: statsData.newEmployees, trend: 'Joined in the last 7 days' },
   ]
 
-  const headcountSeries = useMemo(() => buildHeadcountTrend(employees, headcountRange), [employees, headcountRange])
+  const headcountSeries = statsData.workforce?.series?.[headcountRange] || []
 
   const refreshEmployeeData = () => Promise.all([fetchEmployees({ silent: true }), fetchStats()])
 
@@ -897,6 +859,10 @@ function DashboardLayout({ onLogout, currentUser, onProfileUpdate }) {
     loading,
     listError,
     headcountSeries,
+    workforce: statsData.workforce,
+    statsLoading,
+    statsError,
+    retryStats: fetchStats,
     headcountRange,
     setHeadcountRange,
     pendingLeaves,
@@ -959,6 +925,10 @@ export function DashboardHome() {
       employees={ctx.employees}
       stats={ctx.stats}
       loading={ctx.loading}
+      workforce={ctx.workforce}
+      statsLoading={ctx.statsLoading}
+      statsError={ctx.statsError}
+      retryStats={ctx.retryStats}
       headcountSeries={ctx.headcountSeries}
       headcountRange={ctx.headcountRange}
       onHeadcountRangeChange={ctx.setHeadcountRange}
@@ -972,15 +942,49 @@ export function DashboardHome() {
 
 export function EmployeeListPage() {
   const ctx = useOutletContext()
+  const { listEmployees } = useApi()
+  const [page, setPage] = useState(1)
+  const [pageSize, setPageSize] = useState(10)
+  const [data, setData] = useState({ employees: [], total: 0 })
+  const [loading, setLoading] = useState(true)
+  const [error, setError] = useState('')
+  const [version, setVersion] = useState(0)
+
+  useEffect(() => { setPage(1) }, [ctx.employeeSearch])
+
+  useEffect(() => {
+    let active = true
+    setLoading(true)
+    setError('')
+    listEmployees({ search: ctx.employeeSearch || undefined, page, limit: pageSize })
+      .then(result => {
+        if (!active) return
+        if (page > result.totalPages) { setPage(result.totalPages); return }
+        setData({ employees: result.employees || [], total: result.total || 0 })
+      })
+      .catch(err => { if (active) setError(err.message) })
+      .finally(() => { if (active) setLoading(false) })
+    return () => { active = false }
+  }, [listEmployees, ctx.employeeSearch, page, pageSize, version])
+
+  const onChanged = async () => {
+    setVersion(value => value + 1)
+    await ctx.refreshEmployeeData()
+  }
 
   return (
     <EmployeeList
-      employees={ctx.employees}
-      loading={ctx.loading}
-      error={ctx.listError}
+      employees={data.employees}
+      loading={loading}
+      error={error}
       searchTerm={ctx.employeeSearch}
       currentUser={ctx.currentUser}
-      onChanged={ctx.refreshEmployeeData}
+      onChanged={onChanged}
+      pagination={{
+        page, pageSize, total: data.total,
+        onPageChange: setPage,
+        onPageSizeChange: size => { setPageSize(size); setPage(1) },
+      }}
     />
   )
 }

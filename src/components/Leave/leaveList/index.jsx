@@ -1,4 +1,6 @@
-import { useCallback, useEffect, useState } from 'react'
+import ServerPagination from '../../../utils/Pagination/ServerPagination'
+import { LoadingRegion, TableLoadingRow } from '../../../utils/Loading/LoadingState'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import { isManagerRole } from '../../../utils/roles'
 import toast from 'react-hot-toast'
 import Button from '../../../utils/Button/button'
@@ -13,12 +15,15 @@ import { LEAVE_STATUS, formatDateDisplay, getLeaveTabs, statusPillClass } from '
 
 function LeaveList({ currentUser }) {
   const isManager = isManagerRole(currentUser)
-  const { listEmployees, listLeaves, getMyLeaves, getMyLeaveBalance, approveLeave, rejectLeave, cancelLeave } = useApi()
+  const { listLeaves, getMyLeaves, getMyLeaveBalance, approveLeave, rejectLeave, cancelLeave } = useApi()
 
-  const [employees, setEmployees] = useState([])
+  const requestId = useRef(0)
   const [employeeFilter, setEmployeeFilter] = useState('')
   const [statusFilter, setStatusFilter] = useState('')
   const [leaves, setLeaves] = useState([])
+  const [page, setPage] = useState(1)
+  const [pageSize, setPageSize] = useState(10)
+  const [total, setTotal] = useState(0)
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState('')
   const [selectedLeave, setSelectedLeave] = useState(null)
@@ -34,43 +39,41 @@ function LeaveList({ currentUser }) {
   const isAdmin = currentUser?.role === 'Admin'
   useEffect(() => {
     if (isAdmin) return
+    let active = true
     getMyLeaveBalance()
-      .then((data) => setBalance(data.balance || null))
-      .catch(() => setBalance(null))
+      .then((data) => { if (active) setBalance(data.balance || null) })
+      .catch(() => { if (active) setBalance(null) })
+    return () => { active = false }
   }, [isAdmin, getMyLeaveBalance, balanceVersion])
 
-  useEffect(() => {
-    if (!isManager) return
-    listEmployees({ limit: 200 })
-      .then((data) => setEmployees(data.employees || []))
-      .catch(() => {})
-  }, [isManager, listEmployees])
-
   const fetchLeaves = useCallback(async () => {
+    const id = ++requestId.current
     setLoading(true)
     setError('')
     try {
       const data = isManager
-        ? await listLeaves({ employeeId: employeeFilter || undefined, status: statusFilter || undefined })
-        : await getMyLeaves()
-      const all = data.leaves || []
-      setLeaves(isManager ? all : all.filter((leave) => !statusFilter || leave.status === statusFilter))
+        ? await listLeaves({ page, limit: pageSize, employeeId: employeeFilter || undefined, status: statusFilter || undefined, leaveType: typeFilter || undefined })
+        : await getMyLeaves({ page, limit: pageSize, status: statusFilter || undefined, leaveType: typeFilter || undefined })
+      if (id !== requestId.current) return
+      setTotal(data.total || 0)
+      if (page > (data.totalPages || 1)) { setPage(data.totalPages || 1); return }
+      setLeaves(data.leaves || [])
     } catch (err) {
-      setError(err.message)
+      if (id === requestId.current) setError(err.message)
     } finally {
-      setLoading(false)
+      if (id === requestId.current) setLoading(false)
     }
-  }, [isManager, employeeFilter, statusFilter, listLeaves, getMyLeaves])
+  }, [isManager, employeeFilter, statusFilter, typeFilter, page, pageSize, listLeaves, getMyLeaves])
 
   useEffect(() => {
     fetchLeaves()
-  }, [fetchLeaves])
+    return () => { requestId.current += 1 }
+  }, [fetchLeaves, balanceVersion])
 
   const decide = async (leave, action, message) => {
     try {
       await action(leave._id)
       toast.success(message)
-      fetchLeaves()
       setBalanceVersion((version) => version + 1)
       setSelectedLeave(null)
     } catch (err) {
@@ -83,11 +86,12 @@ function LeaveList({ currentUser }) {
   // otherwise a Pending or Rejected row of the same type sits next to the
   // Approved ones and the total no longer matches the card's "used" figure.
   const selectType = (type) => {
+    setPage(1)
     setTypeFilter(type)
     setStatusFilter(type ? LEAVE_STATUS.APPROVED : '')
   }
 
-  const visibleLeaves = typeFilter ? leaves.filter((leave) => leave.leaveType === typeFilter) : leaves
+  const visibleLeaves = leaves
 
   return (
     <div className="panel detail-panel">
@@ -116,9 +120,8 @@ function LeaveList({ currentUser }) {
         {isManager ? (
           <EmployeeSearchFilter
             id="leave-employee-filter"
-            employees={employees}
             value={employeeFilter}
-            onChange={setEmployeeFilter}
+            onChange={(value) => { setPage(1); setEmployeeFilter(value) }}
           />
         ) : null}
 
@@ -127,7 +130,7 @@ function LeaveList({ currentUser }) {
           <select
             id="leave-status-filter"
             value={statusFilter}
-            onChange={(event) => setStatusFilter(event.target.value)}
+            onChange={(event) => { setPage(1); setStatusFilter(event.target.value) }}
           >
             <option value="">All statuses</option>
             {Object.values(LEAVE_STATUS).map((status) => (
@@ -147,12 +150,13 @@ function LeaveList({ currentUser }) {
         <div>
           <p className="eyebrow">{statusFilter || 'All statuses'}</p>
           <h4>
-            {visibleLeaves.length} request{visibleLeaves.length === 1 ? '' : 's'}
+            {total} request{total === 1 ? '' : 's'}
             {typeFilter ? ` · ${typeFilter}` : ''}
           </h4>
         </div>
       </div>
 
+      <LoadingRegion loading={loading && visibleLeaves.length > 0} label="Updating leave requests">
       <div className="table-responsive">
         <table className="table table-dark table-hover align-middle mb-0">
           <thead>
@@ -166,10 +170,8 @@ function LeaveList({ currentUser }) {
             </tr>
           </thead>
           <tbody>
-            {loading ? (
-              <tr>
-                <td colSpan={isManager ? 6 : 5}>Loading leave requests...</td>
-              </tr>
+            {loading && visibleLeaves.length === 0 ? (
+              <TableLoadingRow columns={isManager ? 6 : 5} label="Loading leave requests" />
             ) : visibleLeaves.length === 0 ? (
               <tr>
                 <td colSpan={isManager ? 6 : 5}>No leave requests found.</td>
@@ -221,6 +223,8 @@ function LeaveList({ currentUser }) {
           </tbody>
         </table>
       </div>
+<ServerPagination page={page} pageSize={pageSize} total={total} onPageChange={setPage} onPageSizeChange={size => { setPageSize(size); setPage(1) }} label="leave requests" />
+      </LoadingRegion>
 
       {isManager ? <TeamLeaveBalance refreshSignal={balanceVersion} /> : null}
 

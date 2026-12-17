@@ -1,4 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { LoadingState } from '../../utils/Loading/LoadingState'
+import ServerPagination from '../../utils/Pagination/ServerPagination'
 import { useSearchParams } from 'react-router-dom'
 import toast from 'react-hot-toast'
 import useApi from '../../hooks/useApi'
@@ -19,22 +21,32 @@ const wait = (ms) => new Promise((resolve) => setTimeout(resolve, ms))
 
 function MyAssetCharges() {
   const {
-    listMyAssetRecoveries, listMyAssetTransactions, startAssetCheckout, verifyAssetCheckout,
+    listMyAssetRecoveries, listMyAssetTransactions, getMyAssetRecovery, startAssetCheckout, verifyAssetCheckout,
     raiseAssetDispute, downloadAssetReceipt, downloadAssetEvidence,
   } = useApi()
   const [searchParams, setSearchParams] = useSearchParams()
 
   const [mine, setMine] = useState([])
   const [history, setHistory] = useState([])
+  const [duePage, setDuePage] = useState(1)
+  const [disputedPage, setDisputedPage] = useState(1)
+  const [historyPage, setHistoryPage] = useState(1)
+  const [pageSize, setPageSize] = useState(10)
+  const [dueTotal, setDueTotal] = useState(0)
+  const [disputedTotal, setDisputedTotal] = useState(0)
+  const [historyTotal, setHistoryTotal] = useState(0)
+  const [summary, setSummary] = useState({ dueCount: 0, disputedCount: 0, overdueCount: 0, dueAmount: 0, paidAmount: 0, paidCount: 0 })
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState('')
   const [selectedId, setSelectedId] = useState(null)
+  const [selectedCharge, setSelectedCharge] = useState(null)
   const [disputeId, setDisputeId] = useState(null)
   const [paying, setPaying] = useState(null)
   const [result, setResult] = useState(null) // { phase, id, charge }
   const [seconds, setSeconds] = useState(RELOAD_AFTER_S)
 
   const mounted = useRef(true)
+  const requestId = useRef(0)
   const handledReturn = useRef(false)
 
   useEffect(() => {
@@ -44,24 +56,37 @@ function MyAssetCharges() {
     }
   }, [])
 
-  const load = useCallback(async () => {
+  const load = useCallback(async (foreground = false) => {
+    const id = ++requestId.current
+    if (foreground) setLoading(true)
     try {
-      const [charges, tx] = await Promise.all([listMyAssetRecoveries(), listMyAssetTransactions()])
-      if (!mounted.current) return []
-      setMine(charges.recoveries || [])
+      const [charges, disputes, tx] = await Promise.all([
+        listMyAssetRecoveries({ view: 'due', page: duePage, limit: pageSize }),
+        listMyAssetRecoveries({ view: 'disputed', page: disputedPage, limit: pageSize }),
+        listMyAssetTransactions({ page: historyPage, limit: pageSize }),
+      ])
+      if (!mounted.current || id !== requestId.current) return []
+      setMine([...(charges.recoveries || []), ...(disputes.recoveries || [])])
       setHistory(tx.transactions || [])
+      setDueTotal(charges.total || 0)
+      setDisputedTotal(disputes.total || 0)
+      setHistoryTotal(tx.total || 0)
+      setSummary(charges.summary)
+      if (charges.page !== duePage) setDuePage(charges.page)
+      if (disputes.page !== disputedPage) setDisputedPage(disputes.page)
+      if (tx.page !== historyPage) setHistoryPage(tx.page)
       setError('')
       return charges.recoveries || []
     } catch (err) {
-      if (mounted.current) setError(err.message)
+      if (mounted.current && id === requestId.current) setError(err.message)
       return []
     } finally {
-      if (mounted.current) setLoading(false)
+      if (mounted.current && id === requestId.current) setLoading(false)
     }
-  }, [listMyAssetRecoveries, listMyAssetTransactions])
+  }, [listMyAssetRecoveries, listMyAssetTransactions, duePage, disputedPage, historyPage, pageSize])
 
   useEffect(() => {
-    load()
+    load(true)
   }, [load])
 
   // Quiet background refresh (no spinner) while the tab is visible.
@@ -144,18 +169,16 @@ function MyAssetCharges() {
 
   const due = mine.filter((c) => [PAYMENT_STATUS.UNPAID, PAYMENT_STATUS.FAILED, PAYMENT_STATUS.PROCESSING].includes(c.paymentStatus))
   const disputed = mine.filter((c) => c.paymentStatus === PAYMENT_STATUS.DISPUTED)
-  const paidTx = history.filter((t) => t.status === 'Paid')
-  const sum = (list) => list.reduce((s, c) => s + Number(c.amount || 0), 0)
   const byId = useMemo(() => Object.fromEntries(mine.map((c) => [c.id, c])), [mine])
 
   const stats = [
-    { label: 'Amount due', value: formatMoney(sum(due)), icon: '💳', tone: 'red', hint: `${due.filter(isOverdue).length} overdue` },
-    { label: 'Pending charges', value: due.length, icon: '⏳', tone: 'amber' },
-    { label: 'Total paid', value: formatMoney(sum(paidTx)), icon: '✅', tone: 'green', hint: `${paidTx.length} receipt${paidTx.length === 1 ? '' : 's'}` },
-    { label: 'In dispute', value: disputed.length, icon: '⚖️', tone: 'orange' },
+    { label: 'Amount due', value: formatMoney(summary.dueAmount), icon: '💳', tone: 'red', hint: `${summary.overdueCount} overdue` },
+    { label: 'Pending charges', value: summary.dueCount, icon: '⏳', tone: 'amber' },
+    { label: 'Total paid', value: formatMoney(summary.paidAmount), icon: '✅', tone: 'green', hint: `${summary.paidCount} receipt${summary.paidCount === 1 ? '' : 's'}` },
+    { label: 'In dispute', value: summary.disputedCount, icon: '⚖️', tone: 'orange' },
   ]
 
-  const selected = byId[selectedId] || null
+  const selected = byId[selectedId] || (selectedCharge?.id === selectedId ? selectedCharge : null)
   const dispute = byId[disputeId] || null
 
   const pay = async (charge) => {
@@ -182,6 +205,13 @@ function MyAssetCharges() {
   }
 
   const receipt = (recoveryId) => downloadAssetReceipt(recoveryId).catch((err) => toast.error(err.message))
+  const openHistoryDetail = async (recoveryId) => {
+    try {
+      const { recovery } = await getMyAssetRecovery(recoveryId)
+      setSelectedCharge(recovery)
+      setSelectedId(recoveryId)
+    } catch (err) { toast.error(err.message) }
+  }
 
   const resultCharge = result ? byId[result.id] || result.charge : null
 
@@ -196,12 +226,12 @@ function MyAssetCharges() {
         <span className="ar-live" title="This page refreshes itself every few seconds"><i /> Live</span>
       </header>
 
-      {due.length ? (
+      {summary.dueCount ? (
         <div className="ar-alert" role="status">
           <span>🔔</span>
           <div>
-            <strong>You have {due.length} recovery charge{due.length > 1 ? 's' : ''} to pay</strong>
-            <small>Total {formatMoney(sum(due))}{due.some(isOverdue) ? ' · some are overdue' : ''}</small>
+            <strong>You have {summary.dueCount} recovery charge{summary.dueCount > 1 ? 's' : ''} to pay</strong>
+            <small>Total {formatMoney(summary.dueAmount)}{summary.overdueCount ? ' · some are overdue' : ''}</small>
           </div>
         </div>
       ) : null}
@@ -212,8 +242,8 @@ function MyAssetCharges() {
       <section>
         <h3 className="ar-h3">Pending recovery charges</h3>
         {loading ? (
-          <p className="ar-loading">Loading your charges...</p>
-        ) : due.length === 0 ? (
+          <LoadingState label="Loading your charges" rows={3} />
+        ) : dueTotal === 0 ? (
           <div className="ar-empty"><span>🎉</span><h4>Nothing to pay</h4><p>You have no outstanding asset charges.</p></div>
         ) : (
           <div className="ar-cards">
@@ -240,9 +270,10 @@ function MyAssetCharges() {
             ))}
           </div>
         )}
+        <ServerPagination page={duePage} pageSize={pageSize} total={dueTotal} onPageChange={setDuePage} onPageSizeChange={size => { setPageSize(size); setDuePage(1); setDisputedPage(1); setHistoryPage(1) }} label="pending charges" />
       </section>
 
-      {disputed.length ? (
+      {disputedTotal ? (
         <section>
           <h3 className="ar-h3">Disputed</h3>
           <div className="ar-cards">
@@ -255,12 +286,13 @@ function MyAssetCharges() {
               </article>
             ))}
           </div>
+          <ServerPagination page={disputedPage} pageSize={pageSize} total={disputedTotal} onPageChange={setDisputedPage} onPageSizeChange={size => { setPageSize(size); setDuePage(1); setDisputedPage(1); setHistoryPage(1) }} label="disputed charges" />
         </section>
       ) : null}
 
       <section>
         <h3 className="ar-h3">Payment history</h3>
-        {history.length === 0 ? (
+        {historyTotal === 0 ? (
           <div className="ar-empty ar-empty--small"><p>No payments yet.</p></div>
         ) : (
           <div className="ar-table-wrap">
@@ -272,12 +304,12 @@ function MyAssetCharges() {
                   return (
                     <tr key={t.id}>
                       <td><strong>{t.receiptNo || '—'}</strong>{t.failureReason ? <div className="ar-meta">{t.failureReason}</div> : null}</td>
-                      <td><div className="ar-name">{c?.assetName || '—'}</div><div className="ar-meta">{c?.assetId}</div></td>
+                      <td><div className="ar-name">{t.assetName || c?.assetName || '—'}</div><div className="ar-meta">{t.assetId || c?.assetId}</div></td>
                       <td><strong>{formatMoney(t.amount)}</strong></td>
                       <td>{formatDate(t.paidAt || t.createdAt)}</td>
                       <td><StatusBadge status={t.status} /></td>
                       <td className="ar-actions">
-                        {c ? <button type="button" className="ar-btn ar-btn--ghost" onClick={() => setSelectedId(c.id)}>View</button> : null}
+                        <button type="button" className="ar-btn ar-btn--ghost" onClick={() => openHistoryDetail(t.recoveryId)}>View</button>
                         {t.status === 'Paid' || t.status === 'Refunded' ? (
                           <button type="button" className="ar-btn ar-btn--primary" onClick={() => receipt(t.recoveryId)}>⬇ Receipt</button>
                         ) : null}
@@ -289,6 +321,7 @@ function MyAssetCharges() {
             </table>
           </div>
         )}
+        <ServerPagination page={historyPage} pageSize={pageSize} total={historyTotal} onPageChange={setHistoryPage} onPageSizeChange={size => { setPageSize(size); setDuePage(1); setDisputedPage(1); setHistoryPage(1) }} label="payment history" />
       </section>
 
       <ChargeDetailModal

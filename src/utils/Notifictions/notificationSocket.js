@@ -1,5 +1,5 @@
 import { io } from 'socket.io-client'
-import { getToken } from '../../hooks/useApi'
+import { API_BASE_URL, getToken, handleDeadSession } from '../../hooks/useApi'
 
 // ONE shared Socket.IO connection for the whole app.
 //
@@ -8,8 +8,7 @@ import { getToken } from '../../hooks/useApi'
 // here. The socket opens when the first subscriber arrives and closes when the
 // last one leaves, so logging out (which unmounts the header) tears it down.
 
-const API_BASE = import.meta.env.VITE_API_URL || 'http://localhost:4000/api'
-const SOCKET_URL = API_BASE.replace(/\/api\/?$/, '')
+const SOCKET_URL = import.meta.env.VITE_SOCKET_URL || API_BASE_URL.replace(/\/api\/?$/, '') || undefined
 
 let socket = null
 let status = 'disconnected' // 'connected' | 'disconnected' | 'unauthorized'
@@ -17,6 +16,12 @@ let hasConnectedBefore = false
 
 const newListeners = new Set()
 const statusListeners = new Set()
+const chatListeners = new Set()
+const chatEvents = [
+  'new_message', 'message_delivered', 'message_read', 'message_updated', 'message_deleted',
+  'typing_start', 'typing_stop', 'user_online', 'user_offline', 'conversation_updated',
+  'conversation_removed', 'unread_count_updated', 'chat_revoked',
+]
 
 const setStatus = (next) => {
   if (status === next) return
@@ -26,9 +31,13 @@ const setStatus = (next) => {
 
 const openSocket = () => {
   if (socket) return
+  let attemptToken
   socket = io(SOCKET_URL, {
     // A function, so every (re)connect sends the CURRENT token.
-    auth: (callback) => callback({ token: getToken() }),
+    auth: (callback) => {
+      attemptToken = getToken()
+      callback({ token: attemptToken })
+    },
     transports: ['websocket', 'polling'],
     reconnectionDelay: 1000,
     reconnectionDelayMax: 15000,
@@ -40,7 +49,16 @@ const openSocket = () => {
     if (hasConnectedBefore) statusListeners.forEach((fn) => fn('reconnected'))
     hasConnectedBefore = true
   })
-  socket.on('disconnect', () => setStatus('disconnected'))
+  socket.on('disconnect', (reason) => {
+    setStatus('disconnected')
+    if (reason === 'io server disconnect' && getToken()) socket?.connect()
+  })
+  socket.on('session_revoked', () => {
+    if (attemptToken === getToken()) handleDeadSession(401, { message: 'Your session has ended. Please sign in again.' })
+  })
+  for (const event of chatEvents) {
+    socket.on(event, (payload) => chatListeners.forEach((fn) => fn(event, payload)))
+  }
   socket.on('connect_error', (error) => {
     if (/Authentication failed/i.test(error.message)) {
       // Bad / replaced session: retrying with the same token is pointless.
@@ -56,7 +74,7 @@ const openSocket = () => {
 }
 
 const closeSocketIfUnused = () => {
-  if (newListeners.size || statusListeners.size || !socket) return
+  if (newListeners.size || statusListeners.size || chatListeners.size || !socket) return
   socket.removeAllListeners()
   socket.close()
   socket = null
@@ -77,6 +95,27 @@ export const subscribeToNotifications = ({ onNew, onStatus } = {}) => {
     closeSocketIfUnused()
   }
 }
+
+export const subscribeToChat = ({ onEvent, onStatus } = {}) => {
+  if (onEvent) chatListeners.add(onEvent)
+  const unsubscribe = subscribeToNotifications({ onStatus })
+  return () => {
+    if (onEvent) chatListeners.delete(onEvent)
+    unsubscribe()
+  }
+}
+
+export const sendChatSignal = (event, payload) => {
+  if (socket?.connected) socket.emit(event, payload)
+}
+
+window.addEventListener('storage', ({ key, oldValue, newValue }) => {
+  if ((key === 'Token' && oldValue !== newValue) || key === null) {
+    socket?.disconnect()
+    // A different account on this origin also replaces route and cached account state.
+    if (window.location.pathname.startsWith('/dashboard') || window.location.pathname.startsWith('/superadmin')) window.location.reload()
+  }
+})
 
 // Lets the page and the bell keep each other in sync after local actions
 // (mark read / delete) without extra polling or a shared store.

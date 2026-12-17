@@ -68,7 +68,8 @@ function ForgetPass({ onBack }) {
             ]}
             onSubmit={handleSubmit(onSubmit)}
           >
-            <button type="submit" className="auth-submit-btn" disabled={loading}>
+            <button type="submit" className="auth-submit-btn" disabled={loading} aria-busy={loading}>
+              {loading ? <span className="app-loading-spinner app-button-spinner" aria-hidden="true" /> : null}
               {loading ? 'Sending...' : 'Send Reset Link'}
             </button>
             <button type="button" className="auth-text-btn" onClick={onBack}>

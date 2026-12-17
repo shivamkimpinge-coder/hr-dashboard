@@ -6,13 +6,14 @@ import SectionTabs from '../../../utils/SectionTabs/sectionTabs'
 import CommonForm from '../../../utils/Form/commonform'
 
 import useApi from '../../../hooks/useApi'
+import { LoadingState } from '../../../utils/Loading/LoadingState'
+import EmployeeSearchFilter from '../../../utils/EmployeeSearchFilter'
 
 import { emptyStructureForm, getSalaryComponentFields, computeNetSalary, formatCurrency } from '../payrollFormConfig'
 
 function SalaryStructure() {
-  const { listEmployees, getSalaryStructure, saveSalaryStructure } = useApi()
+  const { getSalaryStructure, saveSalaryStructure } = useApi()
 
-  const [employees, setEmployees] = useState([])
   const [selectedEmployeeId, setSelectedEmployeeId] = useState('')
   const [loadingStructure, setLoadingStructure] = useState(false)
   const [isNew, setIsNew] = useState(false)
@@ -24,12 +25,6 @@ function SalaryStructure() {
     watch,
     formState: { errors, isSubmitting },
   } = useForm({ mode: 'onTouched', defaultValues: emptyStructureForm })
-
-  useEffect(() => {
-    listEmployees({ limit: 200 })
-      .then((data) => setEmployees(data.employees || []))
-      .catch(() => {})
-  }, [listEmployees])
 
   useEffect(() => {
     if (!selectedEmployeeId) {
@@ -104,26 +99,12 @@ function SalaryStructure() {
         </div>
       </div>
 
-      <div className="form-field payroll-employee-select">
-        <label htmlFor="structure-employee">Employee</label>
-        <select
-          id="structure-employee"
-          value={selectedEmployeeId}
-          onChange={(event) => setSelectedEmployeeId(event.target.value)}
-        >
-          <option value="">Select an employee...</option>
-          {employees.map((employee) => (
-            <option key={employee._id} value={employee.employeeId}>
-              {employee.employeeId} — {employee.name}
-            </option>
-          ))}
-        </select>
-      </div>
+      <EmployeeSearchFilter id="structure-employee" label="Employee" allowAll={false} value={selectedEmployeeId} onChange={setSelectedEmployeeId} />
 
       {!selectedEmployeeId ? (
         <p className="form-hint">Select an employee to view or set their salary structure.</p>
       ) : loadingStructure ? (
-        <p className="form-hint">Loading salary structure...</p>
+        <LoadingState variant="inline" label="Loading salary structure" />
       ) : (
         <>
           {isNew ? (
@@ -145,7 +126,7 @@ function SalaryStructure() {
               <strong>{formatCurrency(previewNet)}</strong>
             </div>
             <div className="action-row">
-              <Button type="submit" disabled={isSubmitting}>
+              <Button type="submit" loading={isSubmitting}>
                 {isSubmitting ? 'Saving...' : 'Save Salary Structure'}
               </Button>
             </div>

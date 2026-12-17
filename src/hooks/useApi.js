@@ -1,11 +1,16 @@
-import { useCallback, useState } from 'react'
+import { useCallback, useRef, useState } from 'react'
 
 // ============================================================
 // CONFIGURATION
 // ============================================================
 
-const API_BASE_URL =
-  import.meta.env.VITE_API_URL || 'http://localhost:4000/api'
+const defaultApiUrl = () => {
+  if (!import.meta.env.DEV) return '/api'
+  const url = new URL('/api', window.location.origin)
+  url.port = '4000'
+  return url.href
+}
+export const API_BASE_URL = (import.meta.env.VITE_API_URL || defaultApiUrl()).replace(/\/$/, '')
 
 const AUTH_TOKEN_KEY = 'Token'
 const CURRENT_USER_KEY = 'hrCurrentUser'
@@ -84,7 +89,7 @@ export const getStoredUser = () => {
 // SESSION EXPIRED / DEACTIVATED ACCOUNT
 // ============================================================
 
-const handleDeadSession = (status, data) => {
+export const handleDeadSession = (status, data) => {
   // 401 = unauthorised
   // 403 + status = account was rejected/deactivated/etc.
   const accountRejected =
@@ -161,6 +166,7 @@ async function request(
   {
     method = 'GET',
     body,
+    signal,
   } = {}
 ) {
   const headers = {
@@ -182,13 +188,15 @@ async function request(
       {
         method,
         headers,
+        signal,
         body:
           body !== undefined
             ? JSON.stringify(body)
             : undefined,
       }
     )
-  } catch {
+  } catch (error) {
+    if (error.name === 'AbortError') throw error
     throw new Error(
       'Unable to reach the server. Please make sure the backend is running.'
     )
@@ -201,10 +209,7 @@ async function request(
 
   // Handle errors
   if (!response.ok) {
-    handleDeadSession(
-      response.status,
-      data
-    )
+    if (token === getToken()) handleDeadSession(response.status, data)
 
     const error = new Error(
       data.message ||
@@ -219,6 +224,17 @@ async function request(
   return data
 }
 
+async function requestAllPages(path, params, key) {
+  const first = await request(`${path}?${buildQuery({ ...params, page: 1, limit: 200 })}`)
+  const items = [...(first[key] || [])]
+  for (let page = 2; page <= first.totalPages; page += 1) {
+    const result = await request(`${path}?${buildQuery({ ...params, page, limit: 200 })}`)
+    items.push(...(result[key] || []))
+  }
+  const unique = [...new Map(items.map(item => [item._id || item.id, item])).values()]
+  return { ...first, [key]: unique }
+}
+
 // ============================================================
 // FILE UPLOAD REQUEST
 // ============================================================
@@ -226,7 +242,8 @@ async function request(
 async function requestWithFile(
   path,
   formData,
-  method = 'PUT'
+  method = 'PUT',
+  signal
 ) {
   const headers = {}
 
@@ -245,9 +262,11 @@ async function requestWithFile(
         method,
         headers,
         body: formData,
+        signal,
       }
     )
-  } catch {
+  } catch (error) {
+    if (error.name === 'AbortError') throw error
     throw new Error(
       'Unable to reach the server. Please make sure the backend is running.'
     )
@@ -258,10 +277,7 @@ async function requestWithFile(
     .catch(() => ({}))
 
   if (!response.ok) {
-    handleDeadSession(
-      response.status,
-      data
-    )
+    if (token === getToken()) handleDeadSession(response.status, data)
 
     const error = new Error(
       data.message ||
@@ -280,26 +296,33 @@ async function requestWithFile(
 // FILE DOWNLOAD REQUEST (authenticated; saves the response as a file)
 // ============================================================
 
-async function downloadFile(path, fallbackName) {
+async function requestFile(path, signal) {
   const token = getToken()
   let response
 
   try {
     response = await fetch(`${API_BASE_URL}${path}`, {
       headers: token ? { Authorization: `Bearer ${token}` } : {},
+      signal,
     })
-  } catch {
+  } catch (error) {
+    if (error.name === 'AbortError') throw error
     throw new Error('Unable to reach the server. Please make sure the backend is running.')
   }
 
   if (!response.ok) {
     const data = await response.json().catch(() => ({}))
-    handleDeadSession(response.status, data)
+    if (token === getToken()) handleDeadSession(response.status, data)
     const error = new Error(data.message || 'Download failed. Please try again.')
     error.status = response.status
     throw error
   }
 
+  return response
+}
+
+async function downloadFile(path, fallbackName) {
+  const response = await requestFile(path)
   const disposition = response.headers.get('content-disposition') || ''
   const match = /filename="?([^";]+)"?/i.exec(disposition)
   const url = URL.createObjectURL(await response.blob())
@@ -327,6 +350,16 @@ export const getProfileImageUrl = (
   )}/uploads/${filename}`
 }
 
+const chatBlob = async (path, signal) => (await requestFile(`/chat${path}`, signal)).blob()
+const downloadChatFile = (path, name) => downloadFile(`/chat${path}`, name)
+
+const chatRequest = (path, { query, ...options } = {}) => {
+  const suffix = buildQuery(query)
+  const url = `/chat${path}${suffix ? `?${suffix}` : ''}`
+  if (options.body instanceof FormData) return requestWithFile(url, options.body, options.method, options.signal)
+  return request(url, options)
+}
+
 // ============================================================
 // CUSTOM HOOK
 // ============================================================
@@ -334,6 +367,8 @@ export const getProfileImageUrl = (
 export default function useApi() {
   const [loading, setLoading] = useState(false)
   const [error, setError] = useState('')
+  const pendingCount = useRef(0)
+  const latestCall = useRef(0)
 
   // ----------------------------------------------------------
   // COMMON API RUNNER
@@ -341,20 +376,22 @@ export default function useApi() {
 
   const run = useCallback(
     async (apiCall) => {
+      const callId = ++latestCall.current
+      pendingCount.current += 1
       setLoading(true)
       setError('')
 
       try {
         return await apiCall()
       } catch (err) {
-        setError(
-          err.message ||
-            'Something went wrong. Please try again.'
-        )
+        if (callId === latestCall.current) {
+          setError(err.message || 'Something went wrong. Please try again.')
+        }
 
         throw err
       } finally {
-        setLoading(false)
+        pendingCount.current -= 1
+        setLoading(pendingCount.current > 0)
       }
     },
     []
@@ -467,6 +504,10 @@ export default function useApi() {
 
   const listEmployees = useCallback(
     (params = {}) => {
+      if (params.allPages) {
+        const { allPages: _allPages, ...filters } = params
+        return run(() => requestAllPages('/employees', filters, 'employees'))
+      }
       const query = buildQuery(params)
 
       return run(() =>
@@ -726,6 +767,10 @@ const getCompanyDetail = useCallback(
 
   const listPayroll = useCallback(
     (params = {}) => {
+      if (params.allPages) {
+        const { allPages: _allPages, ...filters } = params
+        return run(() => requestAllPages('/payroll', filters, 'payrolls'))
+      }
       const query = buildQuery(params)
 
       return run(() =>
@@ -740,9 +785,9 @@ const getCompanyDetail = useCallback(
   )
 
   const getMyPayroll = useCallback(
-    () =>
+    (params = {}) =>
       run(() =>
-        request('/payroll/my')
+        request(`/payroll/my?${new URLSearchParams(Object.entries(params).filter(([, value]) => value !== undefined && value !== '')).toString()}`)
       ),
     [run]
   )
@@ -809,6 +854,10 @@ const getCompanyDetail = useCallback(
 
   const listLeaves = useCallback(
     (params = {}) => {
+      if (params.allPages) {
+        const { allPages: _allPages, ...filters } = params
+        return run(() => requestAllPages('/leaves', filters, 'leaves'))
+      }
       const query = buildQuery(params)
 
       return run(() =>
@@ -823,9 +872,9 @@ const getCompanyDetail = useCallback(
   )
 
   const getMyLeaves = useCallback(
-    () =>
+    (params = {}) =>
       run(() =>
-        request('/leaves/my')
+        request(`/leaves/my?${new URLSearchParams(Object.entries(params).filter(([, value]) => value !== undefined && value !== '')).toString()}`)
       ),
     [run]
   )
@@ -1026,6 +1075,10 @@ const getCompanyDetail = useCallback(
 
   const listTasks = useCallback(
     (params = {}) => {
+      if (params.allPages) {
+        const { allPages: _allPages, ...filters } = params
+        return run(() => requestAllPages('/tasks', filters, 'tasks'))
+      }
       const query = buildQuery(params)
 
       return run(() =>
@@ -1040,9 +1093,9 @@ const getCompanyDetail = useCallback(
   )
 
   const getMyTasks = useCallback(
-    () =>
+    (params = {}) =>
       run(() =>
-        request('/tasks/my')
+        request(`/tasks/my?${buildQuery(params)}`)
       ),
     [run]
   )
@@ -1099,6 +1152,10 @@ const getCompanyDetail = useCallback(
 
   const listGoals = useCallback(
     (params = {}) => {
+      if (params.allPages) {
+        const { allPages: _allPages, ...filters } = params
+        return run(() => requestAllPages('/goals', filters, 'goals'))
+      }
       const query = buildQuery(params)
 
       return run(() =>
@@ -1113,9 +1170,9 @@ const getCompanyDetail = useCallback(
   )
 
   const getMyGoals = useCallback(
-    () =>
+    (params = {}) =>
       run(() =>
-        request('/goals/my')
+        request(`/goals/my?${buildQuery(params)}`)
       ),
     [run]
   )
@@ -1158,6 +1215,10 @@ const getCompanyDetail = useCallback(
 
   const listAssetRecoveries = useCallback(
     (params = {}) => {
+      if (params.allPages) {
+        const { allPages: _allPages, ...filters } = params
+        return run(() => requestAllPages('/asset-recovery', filters, 'recoveries'))
+      }
       const query = buildQuery(params)
       return run(() => request(`/asset-recovery${query ? `?${query}` : ''}`))
     },
@@ -1208,8 +1269,9 @@ const getCompanyDetail = useCallback(
     (id, fileId, name) => run(() => downloadFile(`/asset-recovery/${id}/evidence/${fileId}`, name || 'evidence')),
     [run]
   )
-  const listMyAssetRecoveries = useCallback(() => run(() => request('/asset-recovery/my')), [run])
-  const listMyAssetTransactions = useCallback(() => run(() => request('/asset-recovery/my/transactions')), [run])
+  const listMyAssetRecoveries = useCallback((params = {}) => run(() => request(`/asset-recovery/my?${new URLSearchParams(params).toString()}`)), [run])
+  const listMyAssetTransactions = useCallback((params = {}) => run(() => request(`/asset-recovery/my/transactions?${new URLSearchParams(params).toString()}`)), [run])
+  const getMyAssetRecovery = useCallback((id) => run(() => request(`/asset-recovery/${id}`)), [run])
   const raiseAssetDispute = useCallback(
     (id, reason) => run(() => request(`/asset-recovery/${id}/dispute`, { method: 'POST', body: { reason } })),
     [run]
@@ -1307,6 +1369,9 @@ const getCompanyDetail = useCallback(
   // ==========================================================
 
   return {
+    chatRequest,
+    chatBlob,
+    downloadChatFile,
     // State
     loading,
     error,
@@ -1414,6 +1479,7 @@ const getCompanyDetail = useCallback(
     downloadAssetEvidence,
     listMyAssetRecoveries,
     listMyAssetTransactions,
+    getMyAssetRecovery,
     raiseAssetDispute,
     startAssetCheckout,
     verifyAssetCheckout,

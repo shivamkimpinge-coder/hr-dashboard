@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useState } from 'react'
+import { LoadingState } from '../../../utils/Loading/LoadingState'
 import { Link, Navigate, Route, Routes, useParams } from 'react-router-dom'
 import Button from '../../../utils/Button/button'
 import PerfAvatar from '../../Performance/PerfAvatar'
@@ -133,7 +134,7 @@ function EmployeeDetails() {
 
       {loading ? (
         <div className="panel">
-          <p>Loading employee information...</p>
+          <LoadingState label="Loading employee information" rows={2} />
         </div>
       ) : status === 'notFound' ? (
         <div className="panel empty-state">

@@ -1,0 +1,78 @@
+.app-loading-sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  white-space: nowrap;
+}
+
+.app-loading-state { width: 100%; }
+.app-loading-state--cards {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 250px), 1fr));
+  gap: 16px;
+}
+.app-loading-state--table { display: grid; gap: 8px; padding: 4px 0; }
+.app-loading-placeholder {
+  display: grid;
+  align-content: center;
+  gap: 12px;
+  min-width: 0;
+  padding: 20px;
+  border: 1px solid #e2e8f0;
+  border-radius: 14px;
+  background: #fff;
+}
+.app-loading-state--cards .app-loading-placeholder { min-height: 154px; }
+.app-loading-state--table .app-loading-placeholder { min-height: 56px; padding: 12px 16px; border-radius: 9px; grid-template-columns: 32% 1fr 16%; align-items: center; }
+.app-loading-shape {
+  display: block;
+  height: 12px;
+  border-radius: 6px;
+  background: linear-gradient(90deg, #e9eef4 20%, #f6f9fc 40%, #e9eef4 60%);
+  background-size: 200% 100%;
+  animation: app-loading-sheen 1.45s ease-in-out infinite;
+}
+.app-loading-shape--title { width: 65%; height: 17px; }
+.app-loading-shape--body { width: 88%; }
+.app-loading-shape--short { width: 44%; }
+.app-loading-state--table .app-loading-shape { width: 100%; }
+.app-loading-state--table .app-loading-shape--title { width: 76%; }
+.app-loading-state--table .app-loading-shape--short { width: 68%; }
+.app-loading-region { position: relative; min-height: 1px; }
+.app-loading-overlay {
+  position: absolute;
+  z-index: 5;
+  inset: 0;
+  display: flex;
+  align-items: flex-start;
+  justify-content: center;
+  padding: 18px;
+  gap: 9px;
+  color: #17456f;
+  font-size: 13px;
+  font-weight: 650;
+  background: rgb(248 251 253 / 76%);
+  backdrop-filter: blur(2px);
+  border-radius: inherit;
+  animation: app-loading-reveal .14s ease .16s both;
+}
+.app-loading-spinner {
+  display: inline-block;
+  flex: 0 0 auto;
+  width: 15px;
+  height: 15px;
+  border: 2px solid currentColor;
+  border-right-color: transparent;
+  border-radius: 50%;
+  animation: app-loading-spin .7s linear infinite;
+}
+.app-loading-inline { display: inline-flex; align-items: center; gap: 8px; color: #52647a; font-size: 13px; }
+.app-button-spinner { margin-right: 8px; vertical-align: -2px; }
+@keyframes app-loading-sheen { to { background-position-x: -200%; } }
+@keyframes app-loading-spin { to { transform: rotate(360deg); } }
+@keyframes app-loading-reveal { from { opacity: 0; } to { opacity: 1; } }
+@media (prefers-reduced-motion: reduce) {
+  .app-loading-shape, .app-loading-spinner, .app-loading-overlay { animation: none; }
+}

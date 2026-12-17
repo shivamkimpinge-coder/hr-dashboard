@@ -1,10 +1,12 @@
-import { useCallback, useEffect, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import useApi from '../../../hooks/useApi'
+import { LoadingRegion, TableLoadingRow } from '../../../utils/Loading/LoadingState'
 
 // Admin and HR view of everyone's remaining leave. Uses the same table markup
 // as the rest of the section so it reads as one page.
 function TeamLeaveBalance({ refreshSignal }) {
   const { getAllLeaveBalances } = useApi()
+  const requestId = useRef(0)
 
   const [rows, setRows] = useState([])
   const [leaveTypes, setLeaveTypes] = useState([])
@@ -13,16 +15,18 @@ function TeamLeaveBalance({ refreshSignal }) {
   const [search, setSearch] = useState('')
 
   const refresh = useCallback(async () => {
+    const id = ++requestId.current
     setLoading(true)
     setError('')
     try {
       const data = await getAllLeaveBalances()
+      if (id !== requestId.current) return
       setRows(data.employees || [])
       setLeaveTypes(data.leaveTypes || [])
     } catch (err) {
-      setError(err.message || 'Failed to load leave balances.')
+      if (id === requestId.current) setError(err.message || 'Failed to load leave balances.')
     } finally {
-      setLoading(false)
+      if (id === requestId.current) setLoading(false)
     }
   }, [getAllLeaveBalances])
 
@@ -30,6 +34,7 @@ function TeamLeaveBalance({ refreshSignal }) {
   // page (approve/reject/cancel), so this table doesn't show stale numbers.
   useEffect(() => {
     refresh()
+    return () => { requestId.current += 1 }
   }, [refresh, refreshSignal])
 
   const term = search.trim().toLowerCase()
@@ -85,6 +90,7 @@ function TeamLeaveBalance({ refreshSignal }) {
 
       {error ? <div className="feedback-banner feedback-banner-error">{error}</div> : null}
 
+      <LoadingRegion loading={loading && visible.length > 0} label="Updating leave balances">
       <div className="table-responsive">
         <table className="table table-dark table-hover align-middle mb-0">
           <thead>
@@ -96,10 +102,8 @@ function TeamLeaveBalance({ refreshSignal }) {
             </tr>
           </thead>
           <tbody>
-            {loading ? (
-              <tr>
-                <td colSpan={leaveTypes.length + 1}>Loading leave balances...</td>
-              </tr>
+            {loading && visible.length === 0 ? (
+              <TableLoadingRow columns={leaveTypes.length + 1} label="Loading leave balances" />
             ) : visible.length === 0 ? (
               <tr>
                 <td colSpan={leaveTypes.length + 1}>No employees found.</td>
@@ -121,6 +125,7 @@ function TeamLeaveBalance({ refreshSignal }) {
           </tbody>
         </table>
       </div>
+      </LoadingRegion>
     </>
   )
 }

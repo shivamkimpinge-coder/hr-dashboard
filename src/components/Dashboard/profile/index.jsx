@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
+import { LoadingState } from '../../../utils/Loading/LoadingState'
 import { useForm } from 'react-hook-form'
 import toast from 'react-hot-toast'
 import Button from '../../../utils/Button/button'
@@ -243,7 +244,7 @@ function Profile({ currentUser, onProfileUpdate, onLogout }) {
       </div>
 
       {loading ? (
-        <p>Loading profile...</p>
+        <LoadingState label="Loading profile" rows={2} />
       ) : (
         <div className="profile-layout">
           <aside className="profile-summary">

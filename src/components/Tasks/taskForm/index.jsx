@@ -2,9 +2,10 @@ import { useState } from 'react'
 import toast from 'react-hot-toast'
 import Button from '../../../utils/Button/button'
 import useApi from '../../../hooks/useApi'
+import EmployeeSearchFilter from '../../../utils/EmployeeSearchFilter'
 import { TASK_PRIORITIES, TASK_PRIORITY } from '../taskStore'
 
-function TaskForm({ task, employees, currentUser, onClose, onSaved }) {
+function TaskForm({ task, currentUser, onClose, onSaved }) {
   const { createTask, updateTask } = useApi()
   const isEdit = Boolean(task)
   const [saving, setSaving] = useState(false)
@@ -88,17 +89,10 @@ function TaskForm({ task, employees, currentUser, onClose, onSaved }) {
               />
             </div>
 
-            <div className="form-field">
-              <label htmlFor="task-assignee">Assign To</label>
-              <select id="task-assignee" value={form.assigneeId} onChange={handleChange('assigneeId')} required>
-                <option value="">Select employee</option>
-                {employees.map((employee) => (
-                  <option key={employee._id} value={employee.employeeId}>
-                    {employee.employeeId} — {employee.name}
-                  </option>
-                ))}
-              </select>
-            </div>
+            <EmployeeSearchFilter id="task-assignee" label="Assign To" placeholder="Search employees..."
+              value={form.assigneeId} allowAll={false}
+              onChange={(value) => setForm(prev => ({ ...prev, assigneeId: value }))} />
+
 
             <div className="form-field">
               <label htmlFor="task-priority">Priority</label>
@@ -118,7 +112,7 @@ function TaskForm({ task, employees, currentUser, onClose, onSaved }) {
           </div>
 
           <div className="action-row">
-            <Button type="submit" disabled={saving}>
+            <Button type="submit" loading={saving}>
               {saving ? 'Saving...' : isEdit ? 'Save Changes' : 'Create Task'}
             </Button>
           </div>

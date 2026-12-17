@@ -1,4 +1,6 @@
-import { useCallback, useEffect, useState } from 'react'
+import ServerPagination from '../../../utils/Pagination/ServerPagination'
+import { LoadingRegion, TableLoadingRow } from '../../../utils/Loading/LoadingState'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import { isManagerRole } from '../../../utils/roles'
 import { useLocation, useNavigate } from 'react-router-dom'
 import Button from '../../../utils/Button/button'
@@ -13,39 +15,40 @@ function SalaryHistory({ currentUser }) {
   const isManager = isManagerRole(currentUser)
   const navigate = useNavigate()
   const location = useLocation()
-  const { listEmployees, listPayroll, getMyPayroll } = useApi()
+  const { listPayroll, getMyPayroll } = useApi()
 
-  const [employees, setEmployees] = useState([])
+  const requestId = useRef(0)
   const [employeeFilter, setEmployeeFilter] = useState('')
   const [payrolls, setPayrolls] = useState([])
+  const [page, setPage] = useState(1)
+  const [pageSize, setPageSize] = useState(10)
+  const [total, setTotal] = useState(0)
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState('')
   const [selectedPayroll, setSelectedPayroll] = useState(null)
 
-  useEffect(() => {
-    if (!isManager) return
-    listEmployees({ limit: 200 })
-      .then((data) => setEmployees(data.employees || []))
-      .catch(() => {})
-  }, [isManager, listEmployees])
-
   const fetchPayrolls = useCallback(async () => {
+    const id = ++requestId.current
     setLoading(true)
     setError('')
     try {
-      const params = { limit: 200 }
+      const params = { page, limit: pageSize }
       if (employeeFilter) params.employeeId = employeeFilter
-      const data = isManager ? await listPayroll(params) : await getMyPayroll()
+      const data = isManager ? await listPayroll(params) : await getMyPayroll(params)
+      if (id !== requestId.current) return
+      setTotal(data.total || 0)
+      if (page > (data.totalPages || 1)) { setPage(data.totalPages || 1); return }
       setPayrolls(data.payrolls || [])
     } catch (err) {
-      setError(err.message)
+      if (id === requestId.current) setError(err.message)
     } finally {
-      setLoading(false)
+      if (id === requestId.current) setLoading(false)
     }
-  }, [isManager, employeeFilter, listPayroll, getMyPayroll])
+  }, [isManager, employeeFilter, page, pageSize, listPayroll, getMyPayroll])
 
   useEffect(() => {
     fetchPayrolls()
+    return () => { requestId.current += 1 }
   }, [fetchPayrolls])
 
   useEffect(() => {
@@ -75,14 +78,14 @@ function SalaryHistory({ currentUser }) {
       {isManager ? (
         <EmployeeSearchFilter
           id="history-employee-filter"
-          employees={employees}
           value={employeeFilter}
-          onChange={setEmployeeFilter}
+          onChange={(value) => { setPage(1); setEmployeeFilter(value) }}
         />
       ) : null}
 
       {error ? <div className="feedback-banner feedback-banner-error">{error}</div> : null}
 
+      <LoadingRegion loading={loading && payrolls.length > 0} label="Updating salary history">
       <div className="table-responsive">
         <table className="table table-dark table-hover align-middle mb-0">
           <thead>
@@ -96,10 +99,8 @@ function SalaryHistory({ currentUser }) {
             </tr>
           </thead>
           <tbody>
-            {loading ? (
-              <tr>
-                <td colSpan={isManager ? 6 : 5}>Loading salary history...</td>
-              </tr>
+            {loading && payrolls.length === 0 ? (
+              <TableLoadingRow columns={isManager ? 6 : 5} label="Loading salary history" />
             ) : payrolls.length === 0 ? (
               <tr>
                 <td colSpan={isManager ? 6 : 5}>No payroll records found.</td>
@@ -135,6 +136,8 @@ function SalaryHistory({ currentUser }) {
           </tbody>
         </table>
       </div>
+<ServerPagination page={page} pageSize={pageSize} total={total} onPageChange={setPage} onPageSizeChange={size => { setPageSize(size); setPage(1) }} label="payslips" />
+      </LoadingRegion>
 
       <Payslip payroll={selectedPayroll} onClose={() => setSelectedPayroll(null)} />
     </div>

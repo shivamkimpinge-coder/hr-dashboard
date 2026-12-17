@@ -1,5 +1,6 @@
 import { useState } from 'react'
 import toast from 'react-hot-toast'
+import EmployeeSearchFilter from '../../utils/EmployeeSearchFilter'
 import { ASSET_TYPES, INCIDENT_TYPES } from './assetStore'
 
 const MAX_FILES = 6
@@ -9,7 +10,7 @@ const dateInput = (value) => (value ? new Date(value).toISOString().slice(0, 10)
 
 // onSubmit receives { data, files } and may be async; the modal stays open
 // (and the button disabled) until it settles.
-function ChargeFormModal({ charge, employees, onClose, onSubmit }) {
+function ChargeFormModal({ charge, onClose, onSubmit }) {
   const isEdit = Boolean(charge)
   const existing = charge?.evidence || []
   const [saving, setSaving] = useState(false)
@@ -43,8 +44,7 @@ function ChargeFormModal({ charge, employees, onClose, onSubmit }) {
 
   const submit = async (event) => {
     event.preventDefault()
-    const employee = employees.find((e) => e.employeeId === form.employeeId)
-    if (!isEdit && !employee) return toast.error('Please choose an employee.')
+    if (!isEdit && !form.employeeId) return toast.error('Please choose an employee.')
     if (!form.assetName.trim() || !form.assetId.trim()) return toast.error('Asset name and asset ID are required.')
     if (!form.incidentDate) return toast.error('Please enter the incident date.')
     if (!form.description.trim()) return toast.error('Please describe what happened.')
@@ -63,7 +63,7 @@ function ChargeFormModal({ charge, employees, onClose, onSubmit }) {
           description: form.description.trim(),
           amount: Number(form.amount),
           dueDate: new Date(form.dueDate).toISOString(),
-          ...(isEdit ? {} : { employeeId: employee.employeeId, approveNow: form.approveNow }),
+          ...(isEdit ? {} : { employeeId: form.employeeId, approveNow: form.approveNow }),
         },
         files: form.files,
       })
@@ -85,15 +85,9 @@ function ChargeFormModal({ charge, employees, onClose, onSubmit }) {
 
         <div className="ar-modal-body ar-form-grid">
           {!isEdit ? (
-            <label className="ar-field ar-span2">
-              <span>Employee</span>
-              <select className="ar-input" value={form.employeeId} onChange={set('employeeId')}>
-                <option value="">Select an employee</option>
-                {employees.map((e) => (
-                  <option key={e._id || e.employeeId} value={e.employeeId}>{e.name} ({e.employeeId})</option>
-                ))}
-              </select>
-            </label>
+            <EmployeeSearchFilter id="recovery-employee" label="Employee" placeholder="Search employees..."
+              value={form.employeeId} allowAll={false}
+              onChange={(value) => setForm(prev => ({ ...prev, employeeId: value }))} />
           ) : null}
 
           <label className="ar-field"><span>Asset name</span><input className="ar-input" placeholder="e.g. Dell Latitude 5420" value={form.assetName} onChange={set('assetName')} /></label>
@@ -149,7 +143,7 @@ function ChargeFormModal({ charge, employees, onClose, onSubmit }) {
 
         <footer className="ar-modal-foot">
           <button type="button" className="ar-btn ar-btn--ghost" onClick={onClose}>Cancel</button>
-          <button type="submit" className="ar-btn ar-btn--primary" disabled={saving}>{saving ? 'Saving...' : isEdit ? 'Save changes' : form.approveNow ? 'Create & notify employee' : 'Create request'}</button>
+          <button type="submit" className="ar-btn ar-btn--primary" disabled={saving} aria-busy={saving}>{saving ? <span className="app-loading-spinner app-button-spinner" aria-hidden="true" /> : null}{saving ? 'Saving...' : isEdit ? 'Save changes' : form.approveNow ? 'Create & notify employee' : 'Create request'}</button>
         </footer>
       </form>
     </div>

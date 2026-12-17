@@ -4,6 +4,7 @@ import Button from '../../../utils/Button/button'
 import SectionTabs from '../../../utils/SectionTabs/sectionTabs'
 import useApi from '../../../hooks/useApi'
 import CorrectionDetails from '../corrections/correctionDetails'
+import EmployeeSearchFilter from '../../../utils/EmployeeSearchFilter'
 
 // import useApi from './useApi'
 
@@ -30,25 +31,17 @@ const emptyForm = {
 
 function MarkAttendance() {
   const {
-    listEmployees,
     listAttendance,
     markAttendance,
     listAttendanceCorrections,
     approveAttendanceCorrection,
     rejectAttendanceCorrection,
   } = useApi()
-  const [employees, setEmployees] = useState([])
   const [form, setForm] = useState(emptyForm)
   const [dayRecords, setDayRecords] = useState([])
   const [error, setError] = useState('')
   const [pendingCorrections, setPendingCorrections] = useState([])
   const [selectedCorrection, setSelectedCorrection] = useState(null)
-
-  useEffect(() => {
-    listEmployees({ limit: 200 })
-      .then((data) => setEmployees(data.employees || []))
-      .catch(() => {})
-  }, [listEmployees])
 
   const refreshPendingCorrections = useCallback(() => {
     listAttendanceCorrections({ status: 'Pending' })
@@ -95,8 +88,7 @@ function MarkAttendance() {
     setForm((prev) => ({ ...prev, [field]: event.target.value }))
   }
 
-  const handleEmployeeChange = (event) => {
-    const employeeId = event.target.value
+  const handleEmployeeChange = (employeeId) => {
     const existing = dayRecords.find((record) => record.employeeId === employeeId)
     setForm((prev) => ({
       ...prev,
@@ -162,17 +154,7 @@ function MarkAttendance() {
 
       <form className="employee-form" onSubmit={handleSubmit} noValidate>
         <div className="form-grid">
-          <div className="form-field">
-            <label htmlFor="mark-employee">Employee</label>
-            <select id="mark-employee" value={form.employeeId} onChange={handleEmployeeChange} required>
-              <option value="">Select employee</option>
-              {employees.map((employee) => (
-                <option key={employee._id} value={employee.employeeId}>
-                  {employee.employeeId} — {employee.name}
-                </option>
-              ))}
-            </select>
-          </div>
+          <EmployeeSearchFilter id="mark-employee" label="Employee" allowAll={false} value={form.employeeId} onChange={handleEmployeeChange} />
 
           <div className="form-field">
             <label htmlFor="mark-date">Date</label>

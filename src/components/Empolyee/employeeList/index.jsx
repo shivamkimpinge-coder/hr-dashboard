@@ -1,3 +1,5 @@
+import ServerPagination from '../../../utils/Pagination/ServerPagination'
+import { LoadingRegion, TableLoadingRow } from '../../../utils/Loading/LoadingState'
 import { useState } from 'react'
 import { Link } from 'react-router-dom'
 import toast from 'react-hot-toast'
@@ -114,7 +116,7 @@ function DeleteModal({ employee, onCancel, onConfirm, deleting, error }) {
   )
 }
 
-function EmployeeList({ employees, loading, error, searchTerm = '', onChanged, currentUser }) {
+function EmployeeList({ employees, loading, error, searchTerm = '', onChanged, currentUser, pagination }) {
   // console.log("employe data",employees)
   
   const { deleteEmployee, updateEmployee } = useApi()
@@ -194,6 +196,7 @@ function EmployeeList({ employees, loading, error, searchTerm = '', onChanged, c
 
       {error ? <div className="feedback-banner feedback-banner-error">{error}</div> : null}
 
+      <LoadingRegion loading={loading && employees.length > 0} label="Updating employees">
       <div className="table-responsive">
         <table className="table table-dark table-hover align-middle mb-0">
           <thead>
@@ -208,10 +211,8 @@ function EmployeeList({ employees, loading, error, searchTerm = '', onChanged, c
             </tr>
           </thead>
           <tbody>
-            {loading ? (
-              <tr>
-                <td colSpan={7}>Loading employees...</td>
-              </tr>
+            {loading && employees.length === 0 ? (
+              <TableLoadingRow columns={7} label="Loading employees" />
             ) : employees.length === 0 ? (
               <tr>
                 <td colSpan={7}>
@@ -255,7 +256,7 @@ function EmployeeList({ employees, loading, error, searchTerm = '', onChanged, c
                         <Button
                           variant={employee.status === 'Active' ? 'warn' : 'approve'}
                           onClick={() => handleToggleStatus(employee)}
-                          disabled={togglingId === employee._id}
+                          loading={togglingId === employee._id}
                         >
                           {togglingId === employee._id ? '...' : employee.status === 'Active' ? 'Deactivate' : 'Activate'}
                         </Button>
@@ -273,6 +274,8 @@ function EmployeeList({ employees, loading, error, searchTerm = '', onChanged, c
           </tbody>
         </table>
       </div>
+<ServerPagination {...pagination} label="employees" />
+      </LoadingRegion>
 
       <CreateEmployee
         open={isAddingEmployee}

@@ -87,8 +87,9 @@ function ResetPass({ onBack }) {
             ]}
             onSubmit={handleSubmit(onSubmit)}
           >
-            <button type="submit" className="auth-submit-btn" disabled={loading}>
-              {loading ? 'Resetting...' : 'Reset Password'}
+            <button type="submit" className="auth-submit-btn" disabled={loading} aria-busy={loading}>
+              {loading ? <span className="app-loading-spinner app-button-spinner" aria-hidden="true" /> : null}
+          {loading ? 'Resetting...' : 'Reset Password'}
             </button>
 
             <button type="button" className="auth-text-btn" onClick={onBack}>

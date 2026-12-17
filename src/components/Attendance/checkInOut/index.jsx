@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
+import { LoadingState } from '../../../utils/Loading/LoadingState'
 import toast from 'react-hot-toast'
 import Button from '../../../utils/Button/button'
 import SectionTabs from '../../../utils/SectionTabs/sectionTabs'
@@ -475,7 +476,7 @@ function CheckInOut() {
       {error ? <div className="feedback-banner feedback-banner-error">{error}</div> : null}
 
       {loading ? (
-        <p>Loading attendance...</p>
+        <LoadingState label="Loading attendance" rows={3} />
       ) : (
         <>
           <div className="attendance-hero">

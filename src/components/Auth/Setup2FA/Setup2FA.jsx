@@ -38,6 +38,7 @@ function Setup2FA() {
   const [method, setMethod] = useState(email ? 'email' : 'phone')
   const [sending, setSending] = useState(false)
   const [error, setError] = useState('')
+  const [otpExpiry, setOtpExpiry] = useState(null)
 
   // location.state only exists right after the signup→navigate handoff —
   // a refresh or a direct visit to this URL loses it, leaving both method
@@ -67,7 +68,8 @@ function Setup2FA() {
     setSending(true)
     setError('')
     try {
-      await sendOtp({ channel: method, destination, accountEmail: email })
+      const sent = await sendOtp({ channel: method, destination, accountEmail: email })
+      setOtpExpiry(sent)
       setStep('otp')
       toast.success(`Verification code sent to ${destination}.`)
     } catch (err) {
@@ -146,8 +148,9 @@ function Setup2FA() {
             <form className="auth-form" onSubmit={handleSendCode}>
               {error ? <p className="field-error">{error}</p> : null}
 
-              <button type="submit" className="auth-submit-btn" disabled={!canSend || sending}>
-                {sending ? 'Sending...' : 'Send Code'}
+              <button type="submit" className="auth-submit-btn" disabled={!canSend || sending} aria-busy={sending}>
+                {sending ? <span className="app-loading-spinner app-button-spinner" aria-hidden="true" /> : null}
+          {sending ? 'Sending...' : 'Send Code'}
               </button>
             </form>
           </>
@@ -161,6 +164,7 @@ function Setup2FA() {
               onVerified={handleVerified}
               verifiedToast={method === 'phone' ? 'Phone verified.' : 'Email verified.'}
               accountEmail={email}
+              expiryInfo={otpExpiry}
             />
           </>
         )}

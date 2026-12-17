@@ -1,37 +1,43 @@
-import { useState } from 'react'
+import { lazy, Suspense, useState } from 'react'
 import { BrowserRouter, Navigate, Route, Routes, useNavigate } from 'react-router-dom'
 import toast, { Toaster } from 'react-hot-toast'
 
-import DashboardLayout, { DashboardHome, EmployeeListPage } from './components/Dashboard/dashboard'
-import Profile from './components/Dashboard/profile'
-import Settings from './components/Dashboard/settings'
-import EmployeeDetails from './components/Empolyee/employeeDetails'
-import SalaryHistory from './components/Payroll/salaryHistory'
-import SalaryStructure from './components/Payroll/salaryStructure'
-import GenerateSalary from './components/Payroll/generateSalary'
-import LeaveList from './components/Leave/leaveList'
-import ApplyLeave from './components/Leave/applyLeave'
-import CheckInOut from './components/Attendance/checkInOut'
-import TeamAttendanceOverview from './components/Attendance/teamOverview'
-import MarkAttendance from './components/Attendance/markAttendance'
-import AttendanceReports from './components/Attendance/attendanceReports'
-import TaskBoard from './components/Tasks/taskBoard'
-import Goals from './components/Performance/goals'
-import GoogleReviews from './components/Review/GoogleReviews'
-import AssetRecoveryAdmin from './components/AssetRecovery/AssetRecoveryAdmin'
-import MyAssetCharges from './components/AssetRecovery/MyAssetCharges'
-import Notifications from './components/Notifications'
-import SuperAdminLayout from './components/SuperAdmin/layout'
-import SuperAdminDashboard from './components/SuperAdmin'
-import SuperAdminCompanyDetail from './components/SuperAdmin/companyDetail'
-import SuperAdminEmployeeDetail from './components/SuperAdmin/employeeDetail'
+import { LoadingState } from './utils/Loading/LoadingState'
+const dashboardModule = () => import('./components/Dashboard/dashboard')
+const DashboardLayout = lazy(() => dashboardModule().then(module => ({ default: module.default })))
+const DashboardHome = lazy(() => dashboardModule().then(module => ({ default: module.DashboardHome })))
+const EmployeeListPage = lazy(() => dashboardModule().then(module => ({ default: module.EmployeeListPage })))
+const Profile = lazy(() => import('./components/Dashboard/profile'))
+const Settings = lazy(() => import('./components/Dashboard/settings'))
+const EmployeeDetails = lazy(() => import('./components/Empolyee/employeeDetails'))
+const SalaryHistory = lazy(() => import('./components/Payroll/salaryHistory'))
+const SalaryStructure = lazy(() => import('./components/Payroll/salaryStructure'))
+const GenerateSalary = lazy(() => import('./components/Payroll/generateSalary'))
+const LeaveList = lazy(() => import('./components/Leave/leaveList'))
+const ApplyLeave = lazy(() => import('./components/Leave/applyLeave'))
+const CheckInOut = lazy(() => import('./components/Attendance/checkInOut'))
+const TeamAttendanceOverview = lazy(() => import('./components/Attendance/teamOverview'))
+const MarkAttendance = lazy(() => import('./components/Attendance/markAttendance'))
+const AttendanceReports = lazy(() => import('./components/Attendance/attendanceReports'))
+const TaskBoard = lazy(() => import('./components/Tasks/taskBoard'))
+const Goals = lazy(() => import('./components/Performance/goals'))
+const GoogleReviews = lazy(() => import('./components/Review/GoogleReviews'))
+const AssetRecoveryAdmin = lazy(() => import('./components/AssetRecovery/AssetRecoveryAdmin'))
+const MyAssetCharges = lazy(() => import('./components/AssetRecovery/MyAssetCharges'))
+const ChatPage = lazy(() => import('./components/Chat/ChatPage'))
+const Notifications = lazy(() => import('./components/Notifications'))
+const SuperAdminLayout = lazy(() => import('./components/SuperAdmin/layout'))
+const SuperAdminDashboard = lazy(() => import('./components/SuperAdmin'))
+const SuperAdminCompanyDetail = lazy(() => import('./components/SuperAdmin/companyDetail'))
+const SuperAdminEmployeeDetail = lazy(() => import('./components/SuperAdmin/employeeDetail'))
 
-import ForgetPass from './components/Auth/forgotpass'
-import Login from './components/Auth/login'
-import Signup from './components/Auth/signup'
-import ResetPass from './components/Auth/resetpass'
-import Setup2FA from './components/Auth/Setup2FA/Setup2FA'
+const ForgetPass = lazy(() => import('./components/Auth/forgotpass'))
+const Login = lazy(() => import('./components/Auth/login'))
+const Signup = lazy(() => import('./components/Auth/signup'))
+const ResetPass = lazy(() => import('./components/Auth/resetpass'))
+const Setup2FA = lazy(() => import('./components/Auth/Setup2FA/Setup2FA'))
 
+import { canUseChat } from './components/Chat/chatUtils'
 import RequireManager from './utils/RequireManager'
 import { isManagerRole, isSuperAdmin } from './utils/roles'
 import useApi, { clearSession, getStoredUser, getToken, saveSession, saveStoredUser } from './hooks/useApi'
@@ -85,7 +91,7 @@ function AppRoutes() {
   const isManager = isManagerRole(currentUser)
 
   return (
-    <Routes>
+    <Suspense fallback={<div className="route-loading"><LoadingState label="Loading page" rows={3} /></div>}><Routes>
 
       <Route path="/" element={<Login onLoginSuccess={handleAuthSuccess} onForgotPassword={() => navigate('/forgot-password')} />} />
       <Route path="/signup" element={<Signup onSignupSuccess={handleSignupSuccess} />} />
@@ -179,6 +185,9 @@ function AppRoutes() {
         />
         <Route path="my-asset-charges" element={<MyAssetCharges currentUser={currentUser} />} />
         <Route path="tasks" element={<TaskBoard currentUser={currentUser} />} />
+        <Route path="messages/:conversationId?" element={canUseChat(currentUser)
+          ? <ChatPage currentUser={currentUser} />
+          : <Navigate to="/dashboard" replace />} />
         <Route path="notifications" element={<Notifications currentUser={currentUser} />} />
         <Route
           path="profile"
@@ -188,7 +197,7 @@ function AppRoutes() {
       </Route>
 
       <Route path="*" element={<Navigate to="/" replace />} />
-    </Routes>
+    </Routes></Suspense>
   )
 }
 
